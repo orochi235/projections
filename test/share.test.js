@@ -119,3 +119,11 @@ test('a mangled hash opens the app rather than breaking it', () => {
     assert.doesNotThrow(() => decodeState(junk), `threw on ${junk}`);
   }
 });
+
+test('switch groups keep the codes links were written with', () => {
+  // [17, 70]: group 0 with shadeStrain off and the rest at their defaults, as
+  // every build since the switches were grouped has written it.
+  assert.equal(encodeState({ ...DEFAULTS, shadeStrain: false }, DEFAULTS), 'EUY');
+  assert.equal(decodeState('EUY').shadeStrain, false);
+  assert.equal(decodeState('EUY').morphAnchor, true);
+});

@@ -74,8 +74,18 @@ const FLAGS = [
 // Past eight switches they no longer fit one byte, so they are written in
 // groups of eight, each with its own code. A group costs nothing until one of
 // its switches is off its default.
-const FLAG_BASE = FIELDS.length;
+//
+// The groups own codes 17 to 31 whatever FIELDS holds: 17 is where they sat
+// when it held 17 fields, and links already shared carry it. A field appended
+// past those 17 is written from 32 up.
+const FLAG_BASE = 17;
+const FLAG_CODES = 15;
 const FLAG_GROUPS = Math.ceil(FLAGS.length / 8);
+if (FLAG_GROUPS > FLAG_CODES) throw new Error('share: more switch groups than reserved codes');
+
+const fieldCode = (index) => (index < FLAG_BASE ? index : index + FLAG_CODES);
+const fieldAt = (code) =>
+  FIELDS[code < FLAG_BASE ? code : code >= FLAG_BASE + FLAG_CODES ? code - FLAG_CODES : -1];
 
 function toBase64Url(bytes) {
   let binary = '';
@@ -92,13 +102,13 @@ function fromBase64Url(text) {
 /** The view as a hash token, or '' when nothing has moved off the defaults. */
 export function encodeState(settings, defaults) {
   const bytes = [];
-  FIELDS.forEach(([key, codec], code) => {
+  FIELDS.forEach(([key, codec], index) => {
     if (settings[key] === undefined || settings[key] === defaults[key]) return;
     // A running blend has no one position, so the frame it happened to be on
     // when the link was copied is noise. The link says it is running; where it
     // picks up from is not something to pin.
     if (key === 'morphT' && settings.morphPlay) return;
-    bytes.push(code, codec.put(settings[key]));
+    bytes.push(fieldCode(index), codec.put(settings[key]));
   });
 
   for (let group = 0; group < FLAG_GROUPS; group++) {
@@ -134,7 +144,7 @@ export function decodeState(token) {
         });
         continue;
       }
-      const field = FIELDS[code];
+      const field = fieldAt(code);
       if (field) settings[field[0]] = field[1].get(value);
     }
   } catch {
