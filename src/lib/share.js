@@ -11,8 +11,6 @@
  * so a decoded view is the view that was linked, not a near miss. Pure: no DOM.
  */
 
-import { CATALOG } from './catalog.js';
-import { PATCH_SITES } from './patch.js';
 
 const MODES = ['outlines', 'displacement', 'area', 'angle', 'morph', 'globe'];
 // Slot 2 held the cloth layer. Its name is gone but its place is not: the
@@ -20,6 +18,16 @@ const MODES = ['outlines', 'displacement', 'area', 'angle', 'morph', 'globe'];
 // every link already shared. Old cloth links now open on relief.
 const LAYERS = ['relief', 'wrinkle', 'relief', 'patch', 'arcs'];
 const SOURCES = ['area', 'angle', 'strain'];
+// A projection's or a site's byte is its place here, not in CATALOG or
+// PATCH_SITES, which are ordered for the picker. A new id is appended here.
+const PROJECTIONS = [
+  'equirectangular', 'mercator', 'transverseMercator', 'miller', 'gallPeters',
+  'lambertCylindrical', 'behrmann', 'robinson', 'naturalEarth1', 'equalEarth',
+  'mollweide', 'sinusoidal', 'eckert4', 'eckert6', 'boggs', 'bromley', 'wagner6',
+  'times', 'collignon', 'winkel3', 'aitoff', 'hammer', 'vanDerGrinten', 'polyconic',
+  'azimuthalEqualArea', 'azimuthalEquidistant',
+];
+const SITES = ['isocol', 'standard', 'crushed', 'handover'];
 
 const clampByte = (value) => Math.max(0, Math.min(255, Math.round(value)));
 
@@ -38,12 +46,12 @@ const chosen = (list, name = (entry) => entry) => ({
 // The order fixes each field's code, so entries are appended, never reordered:
 // a link is only readable by a build that agrees with the one that wrote it.
 const FIELDS = [
-  ['idA', chosen(CATALOG, (entry) => entry.id)],
-  ['idB', chosen(CATALOG, (entry) => entry.id)],
+  ['idA', chosen(PROJECTIONS)],
+  ['idB', chosen(PROJECTIONS)],
   ['mode', chosen(MODES)],
   ['globeLayer', chosen(LAYERS)],
   ['reliefSource', chosen(SOURCES)],
-  ['patchSite', chosen(PATCH_SITES, (site) => site.id)],
+  ['patchSite', chosen(SITES)],
   ['rotate', scaled(1 / 5, 36)],
   ['morphT', scaled(200)],
   ['contrast', { put: (v) => clampByte(Math.log2(v) * 4), get: (b) => 2 ** (b / 4) }],

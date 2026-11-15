@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CATALOG } from '../src/lib/catalog.js';
+import { PATCH_SITES } from '../src/lib/patch.js';
 import { decodeState, encodeState } from '../src/lib/share.js';
 
 const DEFAULTS = {
@@ -126,4 +127,15 @@ test('switch groups keep the codes links were written with', () => {
   assert.equal(encodeState({ ...DEFAULTS, shadeStrain: false }, DEFAULTS), 'EUY');
   assert.equal(decodeState('EUY').shadeStrain, false);
   assert.equal(decodeState('EUY').morphAnchor, true);
+});
+
+test('every projection and site has a link code of its own', () => {
+  for (const { id } of CATALOG) {
+    assert.equal(decodeState(encodeState({ ...DEFAULTS, idA: id, idB: id }, DEFAULTS)).idA ?? DEFAULTS.idA, id);
+  }
+  for (const { id } of PATCH_SITES) {
+    assert.equal(decodeState(encodeState({ ...DEFAULTS, patchSite: id }, DEFAULTS)).patchSite ?? DEFAULTS.patchSite, id);
+  }
+  // Mollweide was written as byte 10 before the codes left CATALOG's order.
+  assert.equal(decodeState('AAo').idA, 'mollweide');
 });
