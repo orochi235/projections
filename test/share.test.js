@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { CATALOG } from '../src/lib/catalog.js';
 import { PATCH_SITES } from '../src/lib/patch.js';
-import { decodeState, encodeState } from '../src/lib/share.js';
+import { decodeState, encodeState, readLink } from '../src/lib/share.js';
 
 const DEFAULTS = {
   idA: 'mercator',
@@ -119,6 +119,24 @@ test('a mangled hash opens the app rather than breaking it', () => {
   for (const junk of ['!!!!', 'z', '////', 'AAAAAAAAAAAAAAAAAAAA']) {
     assert.doesNotThrow(() => decodeState(junk), `threw on ${junk}`);
   }
+});
+
+test('a link says how much of it could not be read', () => {
+  const token = (...bytes) => Buffer.from(bytes).toString('base64url');
+  const full = encodeState({ ...DEFAULTS, mode: 'morph', shadeStrain: false }, DEFAULTS);
+  assert.equal(readLink('').unread, null);
+  assert.equal(readLink(full).unread, null);
+  // The layer that was removed kept its place, so its links are read whole.
+  assert.equal(readLink('AwI').unread, null);
+
+  for (const junk of ['!!!!', 'z', 'AA', token(200, 1)]) {
+    assert.deepEqual(readLink(junk), { settings: {}, unread: 'all' }, junk);
+  }
+  // Mode 4 is morph. Beside it: a code, a mode, and a switch from some later build, and half a pair.
+  assert.deepEqual(readLink(token(2, 4, 200, 1)), { settings: { mode: 'morph' }, unread: 'some' });
+  assert.equal(readLink(token(2, 99)).unread, 'some');
+  assert.equal(readLink(token(18, 0b11)).unread, 'some');
+  assert.equal(readLink(token(2, 4, 7)).unread, 'some');
 });
 
 test('switch groups keep the codes links were written with', () => {

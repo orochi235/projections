@@ -7,7 +7,7 @@ import Legend from './components/Legend.jsx';
 import { buildPair, sampleField } from './lib/diff.js';
 import { distortion } from './lib/distortion.js';
 import { sphereMesh, unitRadii } from './lib/globe.js';
-import { decodeState, encodeState } from './lib/share.js';
+import { encodeState, readLink } from './lib/share.js';
 import { globeField, peakAmplitude, reliefRadii, sheetField, sheetWrinkle, wrinkleRadii } from './lib/relief.js';
 import {
   patchColumns,
@@ -142,13 +142,19 @@ const MORPH_SECONDS = 4;
 const HASH_INTERVAL = 600;
 
 
+const UNREAD = {
+  all: 'This link couldn’t be read, so this is the opening view.',
+  some: 'Part of this link couldn’t be read, and those settings are at their defaults.',
+};
+
 export default function App() {
   // The hash is read once, at startup. Writing it on every change and reading
   // it back would fight the controls for who owns the view.
-  const [settings, setSettings] = useState(() => ({
-    ...INITIAL,
-    ...decodeState(typeof window === 'undefined' ? '' : window.location.hash.slice(1)),
-  }));
+  const [link] = useState(() =>
+    readLink(typeof window === 'undefined' ? '' : window.location.hash.slice(1)),
+  );
+  const [settings, setSettings] = useState(() => ({ ...INITIAL, ...link.settings }));
+  const [unread, setUnread] = useState(link.unread);
 
   // Held to a few writes a second, and skipped when the token has not changed:
   // a dragged slider fires far faster than that and browsers rate-limit
@@ -413,6 +419,14 @@ export default function App() {
         onSwap={() => update({ idA: settings.idB, idB: settings.idA })}
       />
       <main className="stage">
+        {unread && (
+          <p className="link-note" role="status">
+            {UNREAD[unread]}
+            <button type="button" onClick={() => setUnread(null)}>
+              Dismiss
+            </button>
+          </p>
+        )}
         <DiffCanvas
           size={size}
           onResize={onResize}

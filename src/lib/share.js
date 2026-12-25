@@ -41,6 +41,7 @@ const scaled = (factor, offset = 0) => ({
 const chosen = (list, name = (entry) => entry) => ({
   put: (value) => Math.max(0, list.findIndex((entry) => name(entry) === value)),
   get: (byte) => name(list[byte] ?? list[0]),
+  has: (byte) => byte < list.length,
 });
 
 // The order fixes each field's code, so entries are appended, never reordered:
@@ -133,30 +134,40 @@ export function encodeState(settings, defaults) {
 
 /**
  * A hash token back into the settings it names. Returns only what the token
- * carried, for the caller to lay over its defaults; anything unreadable comes
- * back empty rather than throwing, because a mangled link should open the app
- * rather than break it.
+ * carried, for the caller to lay over its defaults; anything unreadable is left
+ * out rather than thrown, because a mangled link should open the app rather
+ * than break it. `unread` says how much that was, `'some'` or `'all'` of the
+ * token, or null when every byte of it was understood.
  */
-export function decodeState(token) {
-  if (!token) return {};
-  const settings = {};
+export function readLink(token) {
+  if (!token) return { settings: {}, unread: null };
+  let bytes;
   try {
-    const bytes = fromBase64Url(token);
-    for (let i = 0; i + 1 < bytes.length; i += 2) {
-      const code = bytes[i];
-      const value = bytes[i + 1];
-      if (code >= FLAG_BASE && code < FLAG_BASE + FLAG_GROUPS) {
-        const group = code - FLAG_BASE;
-        FLAGS.slice(group * 8, group * 8 + 8).forEach((key, bit) => {
-          settings[key] = Boolean(value & (1 << bit));
-        });
-        continue;
-      }
-      const field = fieldAt(code);
-      if (field) settings[field[0]] = field[1].get(value);
-    }
+    bytes = fromBase64Url(token);
   } catch {
-    return {};
+    return { settings: {}, unread: 'all' };
   }
-  return settings;
+  const settings = {};
+  let lost = bytes.length % 2;
+  for (let i = 0; i + 1 < bytes.length; i += 2) {
+    const code = bytes[i];
+    const value = bytes[i + 1];
+    if (code >= FLAG_BASE && code < FLAG_BASE + FLAG_GROUPS) {
+      const group = code - FLAG_BASE;
+      const keys = FLAGS.slice(group * 8, group * 8 + 8);
+      keys.forEach((key, bit) => {
+        settings[key] = Boolean(value & (1 << bit));
+      });
+      if (value >> keys.length) lost++;
+      continue;
+    }
+    const field = fieldAt(code);
+    if (field) settings[field[0]] = field[1].get(value);
+    if (!field || field[1].has?.(value) === false) lost++;
+  }
+  const read = Object.keys(settings).length > 0;
+  return { settings, unread: lost === 0 && read ? null : read ? 'some' : 'all' };
 }
+
+/** What a hash token carried, whatever of it could not be read. */
+export const decodeState = (token) => readLink(token).settings;
