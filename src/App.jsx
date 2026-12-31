@@ -4,143 +4,21 @@ import landTopology from 'world-atlas/land-110m.json';
 import Controls from './components/Controls.jsx';
 import DiffCanvas from './components/DiffCanvas.jsx';
 import Legend from './components/Legend.jsx';
-import { buildPair, sampleField } from './lib/diff.js';
-import { distortion } from './lib/distortion.js';
-import { sphereMesh, unitRadii } from './lib/globe.js';
-import { encodeState, readLink } from './lib/share.js';
-import { globeField, peakAmplitude, reliefRadii, sheetField, sheetWrinkle, wrinkleRadii } from './lib/relief.js';
-import {
-  patchColumns,
-  patchMesh,
-  patchOutline,
-  patchWavelength,
-  siteFor,
-} from './lib/patch.js';
+import { buildPair, sampleField } from './math/diff.js';
+import { distortion } from './math/distortion.js';
+import { sphereMesh } from './math/globe.js';
+import { globeViewFor } from './math/globeView.js';
+import { globeField } from './math/relief.js';
+import { buildPatch, patchOutline, siteFor } from './math/patch.js';
+import { robustRange, robustStrain } from './math/stats.js';
+import { DEFAULTS } from './state/defaults.js';
+import { useHashState } from './state/useHashState.js';
 
 const LAND = feature(landTopology, landTopology.objects.land);
 const RADIANS = Math.PI / 180;
 
-const INITIAL = {
-  idA: 'mercator',
-  idB: 'equalEarth',
-  mode: 'globe',
-  rotate: 0,
-  columns: 72,
-  morphT: 0.5,
-  globeLayer: 'relief',
-  reliefSource: 'area',
-  contrast: 1,
-  shadeStrain: true,
-  tilt: 0.32,
-  globeColumns: 180,
-  exaggeration: 0.22,
-  wavelength: 0.22,
-  morphBare: true,
-  morphDots: true,
-  morphCells: false,
-  morphTiles: false,
-  morphAnchor: true,
-  morphShore: true,
-  morphPlay: false,
-  morphTissot: false,
-  studCount: 1400,
-  patchSite: 'isocol',
-  patchFolds: 4.5,
-};
-
-/** Symmetric range for the diverging ramps, clipped to the 95th percentile so a
- *  couple of polar outliers cannot flatten the rest of the map to nothing. */
-function robustRange(values, floor) {
-  const magnitudes = values
-    .filter((value) => value !== null && Number.isFinite(value))
-    .map(Math.abs)
-    .sort((x, y) => x - y);
-  if (!magnitudes.length) return floor;
-  return Math.max(floor, magnitudes[Math.floor(magnitudes.length * 0.95)]);
-}
-
-/** `robustRange` over one of the globe field's per-vertex measures. */
-function meshRange(field, values, count, floor) {
-  const magnitudes = [];
-  for (let n = 0; n < count; n++) {
-    if (field.defined[n] && Number.isFinite(values[n])) magnitudes.push(Math.abs(values[n]));
-  }
-  if (!magnitudes.length) return floor;
-  magnitudes.sort((x, y) => x - y);
-  return Math.max(floor, magnitudes[Math.floor(magnitudes.length * 0.95)]);
-}
-
-// A pair that agrees exactly still measures a little above zero: the Jacobian is
-// a central difference, and two equal-area maps come out about 2e-7 apart in
-// log2. These are a few orders above that noise and a few below anything a
-// reader could see — 1e-4 in log2 is a hundredth of a percent of area.
-const FLAT_FLOOR = { area: 1e-4, angle: 1e-3, strain: 1e-4 };
-
-/** The largest difference anywhere, to tell "too small to see" from "identically
- *  zero" — two equal-area maps have no area difference at all, and no contrast
- *  setting can conjure one. */
-function spread(field, values, count) {
-  let worst = 0;
-  for (let n = 0; n < count; n++) {
-    if (field.defined[n] && Number.isFinite(values[n])) worst = Math.max(worst, Math.abs(values[n]));
-  }
-  return worst;
-}
-
-/**
- * Full-scale strain for the wrinkle shading. Strain runs away at the poles of a
- * cylindrical map — Mercator's worst vertex is several hundred percent — so a
- * cap taken anywhere near the top of the range leaves the rest of the world
- * white. The upper quartile puts the mid-latitudes on the ramp instead, and the
- * contrast slider moves it from there.
- */
-function robustStrain(field, count) {
-  const values = [];
-  for (let n = 0; n < count; n++) {
-    if (field.defined[n]) values.push(Math.max(field.excessA[n], field.excessB[n]));
-  }
-  if (!values.length) return 0.05;
-  values.sort((x, y) => x - y);
-  return Math.max(0.02, values[Math.floor(values.length * 0.75)]);
-}
-
-/** The 90th percentile of one patch's own excess, so each window is legible alone. */
-function patchStrain(sheet, count) {
-  const values = [];
-  for (let n = 0; n < count; n++) if (sheet.defined[n]) values.push(sheet.excess[n]);
-  if (!values.length) return 0.05;
-  values.sort((x, y) => x - y);
-  return Math.max(1e-3, values[Math.floor(values.length * 0.9)]);
-}
-
-/**
- * Where map B actually shows the ground that map A puts at each graticule node.
- * Reading one map as though it were the other lands you at the far end of the
- * arc.
- */
-function readingErrors(pair, step = 15) {
-  const arcs = [];
-  if (!pair.projB.invert) return arcs;
-  for (let lat = pair.maxLat - step; lat > -pair.maxLat; lat -= step) {
-    for (let lon = -180; lon < 180; lon += step) {
-      const plane = pair.projA([lon, lat]);
-      if (!plane || !Number.isFinite(plane[0])) continue;
-      const back = pair.projB.invert(plane);
-      if (!back || !Number.isFinite(back[0]) || Math.abs(back[1]) > pair.maxLat) continue;
-      arcs.push([lon, lat, back[0], back[1]]);
-    }
-  }
-  return arcs;
-}
-
 // One end of the blend to the other.
 const MORPH_SECONDS = 4;
-
-// How often at most the address bar is rewritten. Safari throws once a page
-// passes 100 history writes in 30 seconds — a rate a dragged slider reaches
-// easily — so this stays comfortably under two a second.
-const HASH_INTERVAL = 600;
-
 
 const UNREAD = {
   all: 'This link couldn’t be read, so this is the opening view.',
@@ -148,45 +26,11 @@ const UNREAD = {
 };
 
 export default function App() {
-  // The hash is read once, at startup. Writing it on every change and reading
-  // it back would fight the controls for who owns the view.
-  const [link] = useState(() =>
-    readLink(typeof window === 'undefined' ? '' : window.location.hash.slice(1)),
-  );
-  const [settings, setSettings] = useState(() => ({ ...INITIAL, ...link.settings }));
-  const [unread, setUnread] = useState(link.unread);
-
-  // Held to a few writes a second, and skipped when the token has not changed:
-  // a dragged slider fires far faster than that and browsers rate-limit
-  // replaceState. A trailing write always lands, so the hash ends up current.
-  const lastWrite = useRef(0);
-  const written = useRef(null);
-  useEffect(() => {
-    const write = () => {
-      lastWrite.current = performance.now();
-      const token = encodeState(settings, INITIAL);
-      if (token === written.current) return;
-      written.current = token;
-      try {
-        window.history.replaceState(null, '', token ? `#${token}` : window.location.pathname);
-      } catch {
-        // Safari's rate limit throws rather than dropping the write. Left
-        // uncaught it takes the whole app down from inside an effect, which is
-        // a steep price for an address bar that is a moment out of date.
-      }
-    };
-    const since = performance.now() - lastWrite.current;
-    if (since >= HASH_INTERVAL) {
-      write();
-      return undefined;
-    }
-    const id = setTimeout(write, HASH_INTERVAL - since);
-    return () => clearTimeout(id);
-  }, [settings]);
+  const { settings, setSettings, unread, setUnread } = useHashState(DEFAULTS);
   const [size, setSize] = useState({ width: 900, height: 520 });
   const [pointer, setPointer] = useState(null);
 
-  const update = useCallback((patch) => setSettings((prev) => ({ ...prev, ...patch })), []);
+  const update = useCallback((patch) => setSettings((prev) => ({ ...prev, ...patch })), [setSettings]);
 
   // What a finger holds: sliders and the drag on the globe. One update a frame,
   // however fast the control fires. Touch delivers up to 120 events a second on
@@ -213,7 +57,7 @@ export default function App() {
         ),
       );
     });
-  }, []);
+  }, [setSettings]);
   useEffect(() => () => cancelAnimationFrame(pendingFrame.current), []);
 
   // The blend runs back and forth rather than stopping at one end: the
@@ -243,7 +87,7 @@ export default function App() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing]);
+  }, [playing, setSettings]);
   const onResize = useCallback((next) => setSize(next), []);
   const onProbe = useCallback((next) => setPointer(next), []);
   const onDrag = useCallback(
@@ -303,94 +147,22 @@ export default function App() {
   const patch = useMemo(() => {
     if (!onGlobe || settings.globeLayer !== 'patch') return null;
     const site = siteFor(settings.patchSite);
-    const mesh = patchMesh(site.at, site.span, patchColumns(settings.patchFolds));
-    const wavelength = patchWavelength(site.span, settings.patchFolds);
-
-    const sheets = [pair.rawA, pair.rawB].map((raw) => {
-      const sheet = sheetField(mesh, raw, pair.maxLat);
-      const radii = sheetWrinkle(mesh, sheet, wavelength);
-      if (site.exaggerate) {
-        for (let n = 0; n < mesh.count; n++) radii[n] = 1 + (radii[n] - 1) * site.exaggerate;
-      }
-      return { sheet, radii };
-    });
-
+    const { mesh, sheets } = buildPatch(site, [pair.rawA, pair.rawB], settings.patchFolds, pair.maxLat);
     return { site, mesh, outline: patchOutline(mesh), sheets };
   }, [onGlobe, settings.globeLayer, settings.patchSite, settings.patchFolds, pair.rawA, pair.rawB, pair.maxLat]);
 
   const strainCap = useMemo(
-    () => (mesh && measured ? robustStrain(measured, mesh.count) : 0.05),
+    () => (mesh && measured ? robustStrain(measured) : 0.05),
     [mesh, measured],
   );
 
-  const globe = useMemo(() => {
-    if (!mesh || !measured) return null;
-    const { globeLayer, wavelength, exaggeration, rotate, tilt } = settings;
-    const shared = {
-      mesh,
-      field: measured,
-      layer: globeLayer,
-      yaw: rotate * RADIANS,
-      pitch: tilt,
-      names: { a: pair.entryA.name, b: pair.entryB.name },
-    };
-
-    if (globeLayer === 'patch') {
-      if (!patch) return null;
-      const [a, b] = patch.sheets;
-      return {
-        ...shared,
-        mesh: patch.mesh,
-        site: patch.site,
-        sheetA: a.sheet,
-        sheetB: b.sheet,
-        radiiA: a.radii,
-        radiiB: b.radii,
-        // Each patch is capped on its own spread: a window at the pole and one
-        // on the equator share no useful scale.
-        strainScale: Math.max(patchStrain(a.sheet, patch.mesh.count), patchStrain(b.sheet, patch.mesh.count)) / settings.contrast,
-        window: { mesh, outline: patch.outline, at: patch.site.at },
-      };
-    }
-
-    if (globeLayer === 'wrinkle') {
-      return {
-        ...shared,
-        strainScale: settings.shadeStrain ? strainCap / settings.contrast : 0,
-        radiiA: wrinkleRadii(mesh, measured, 'a', wavelength),
-        radiiB: wrinkleRadii(mesh, measured, 'b', wavelength),
-        peak: {
-          a: peakAmplitude(mesh, measured, 'a', wavelength),
-          b: peakAmplitude(mesh, measured, 'b', wavelength),
-        },
-      };
-    }
-    if (globeLayer === 'arcs') {
-      return { ...shared, radii: unitRadii(mesh), arcs: readingErrors(pair) };
-    }
-
-    const source = settings.reliefSource;
-    const values =
-      source === 'angle'
-        ? measured.angularDelta
-        : source === 'strain'
-          ? measured.strainDelta
-          : measured.arealRatio;
-    const range =
-      source === 'angle'
-        ? angleRange
-        : source === 'strain'
-          ? meshRange(measured, measured.strainDelta, mesh.count, 0.05) / settings.contrast
-          : areaRange;
-    return {
-      ...shared,
-      source,
-      values,
-      range,
-      flat: spread(measured, values, mesh.count) < FLAT_FLOOR[source],
-      radii: reliefRadii(mesh, values, { range, amplitude: exaggeration }),
-    };
-  }, [mesh, measured, patch, pair, areaRange, angleRange, strainCap, settings]);
+  const globe = useMemo(
+    () =>
+      mesh && measured
+        ? globeViewFor(settings, { pair, mesh, measured, patch, strainCap, areaRange, angleRange })
+        : null,
+    [mesh, measured, patch, pair, areaRange, angleRange, strainCap, settings],
+  );
 
   const probe = useMemo(() => {
     if (onGlobe || !pointer || !pair.projA.invert) return null;

@@ -1,19 +1,8 @@
-import { CATALOG, FAMILIES } from '../lib/catalog.js';
-import { PATCH_SITES, siteFor } from '../lib/patch.js';
-import { MODES } from '../lib/render.js';
-
-const RELIEF_SOURCES = [
-  ['area', 'Area', 'the ground each map inflates'],
-  ['angle', 'Angle', 'how much each map bends local shapes'],
-  ['strain', 'Wrinkling', 'how far each sheet has to stretch — the two wrinkle globes subtracted'],
-];
-
-const GLOBE_LAYERS = [
-  ['relief', 'Relief', 'One measure of the pair as height. Bulges where the first map is the worse of the two.'],
-  ['wrinkle', 'Wrinkle', 'Each sheet laid back on the globe. Where it is too big to fit, it ruffles.'],
-  ['patch', 'Patch', 'One window on the globe, meshed fine enough to see the individual folds. The inset says where it was cut from.'],
-  ['arcs', 'Reading error', 'Where the second map really shows the ground the first one puts at each node.'],
-];
+import { CATALOG, FAMILIES } from '../math/catalog.js';
+import { RELIEF_SOURCES } from '../math/globeView.js';
+import { PATCH_SITES, siteFor } from '../math/patch.js';
+import { GLOBE_LAYERS } from '../render/globe.js';
+import { MODES } from '../render/modes.js';
 
 function ProjectionPicker({ side, value, onChange }) {
   return (
@@ -123,7 +112,7 @@ export default function Controls({ settings, update, stream, summary, onSwap }) 
         <section className="rail-block">
           <h2>Show on the sphere</h2>
           <div className="modes">
-            {GLOBE_LAYERS.map(([key, label]) => (
+            {Object.entries(GLOBE_LAYERS).map(([key, { label }]) => (
               <button
                 key={key}
                 type="button"
@@ -136,7 +125,7 @@ export default function Controls({ settings, update, stream, summary, onSwap }) 
               </button>
             ))}
           </div>
-          <p className="hint">{GLOBE_LAYERS.find(([key]) => key === globeLayer)[2]}</p>
+          <p className="hint">{GLOBE_LAYERS[globeLayer].hint}</p>
           {globeLayer === 'patch' && (
             <>
               <h2>Window</h2>
@@ -162,7 +151,7 @@ export default function Controls({ settings, update, stream, summary, onSwap }) 
             <>
               <h2>Height from</h2>
               <div className="modes">
-                {RELIEF_SOURCES.map(([key, label]) => (
+                {Object.entries(RELIEF_SOURCES).map(([key, { label }]) => (
                   <button
                     key={key}
                     type="button"
@@ -174,7 +163,7 @@ export default function Controls({ settings, update, stream, summary, onSwap }) 
                 ))}
               </div>
               <p className="hint">
-                The difference in {RELIEF_SOURCES.find(([key]) => key === reliefSource)[2]}.
+                The difference in {RELIEF_SOURCES[reliefSource].hint}.
               </p>
             </>
           )}

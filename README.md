@@ -84,9 +84,20 @@ map drapes is not its area error or its angle error but how uniform its scale is
 Every projection in the catalogue except the conformal ones and Van der Grinten
 needs at least a 5.5-to-1 stretch somewhere before it will lie flat.
 
+## How the globe is drawn
+
+On the same 2D canvas as the flat modes: the quads that face the camera are
+sorted far to near and filled in that order, with no WebGL. Nearly all the cost
+is in filling them, so **Sampling**, which sets how many there are, is also what
+decides how smoothly the globe turns.
+
+Beyond the latitudes being compared there is nothing to measure. Each end of the
+globe is closed at the mean height of the last measured parallel, so the surface
+meets itself at the pole instead of tearing.
+
 ## How the numbers are worked out
 
-`src/lib/distortion.js` is the whole of the mathematics and is independent of
+`src/math/distortion.js` is the whole of the mathematics and is independent of
 React and of the browser.
 
 For a raw projection — a plain function from (λ, φ) in radians to plane
@@ -132,16 +143,25 @@ comparison cover the same ground.
 ## Layout
 
 ```
-src/lib/catalog.js      the projection list, with per-projection latitude limits
-src/lib/distortion.js   Jacobian, Tissot, area normalization, morph
-src/lib/diff.js         fits the pair to a shared box, samples the mesh, scores
-src/lib/globe.js        sphere mesh, camera, depth sort, screen projection
-src/lib/relief.js       the three globe fields: relief, wrinkle, arcs
-src/lib/render.js       canvas drawing for each mode
-src/lib/palette.js      the two hues and the diverging ramp
-src/components/         controls, canvas, legend
-scripts/report.mjs      the same comparison, headless
-test/                   closed-form checks on the math
+src/math/catalog.js       the projection list, with per-projection latitude limits
+src/math/distortion.js    Jacobian, Tissot, area normalization, morph
+src/math/diff.js          fits the pair to a shared box, samples the mesh, scores
+src/math/globe.js         sphere mesh, camera, depth sort, screen projection
+src/math/relief.js        the three globe fields: relief, wrinkle, arcs
+src/math/globeView.js     what each layer of the globe draws, from the settings
+src/math/patch.js         the close-up windows
+src/math/stats.js         percentiles, and the scales fitted with them
+src/render/modes.js       the modes, and which drawing each one uses
+src/render/flat.js        outlines, displacement, area, angle
+src/render/morph.js       the blend, with studs.js, cells.js, and tissot.js
+src/render/globe.js       the globe's layers
+src/render/geometry.js    GeoJSON through a map projection, held to the domain
+src/render/palette.js     the two hues and the diverging ramp
+src/state/share.js        the view as a link
+src/state/defaults.js     the opening view, which a link is a difference from
+src/components/           controls, canvas, legend
+scripts/report.mjs        the same comparison, headless
+test/                     closed-form checks on the math, the link codes, and that every mode draws
 ```
 
 ## Licence

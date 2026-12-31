@@ -8,7 +8,8 @@
  * React.
  */
 
-import { camera } from './globe.js';
+import { camera, latticeMesh } from './globe.js';
+import { sheetField, sheetWrinkle } from './relief.js';
 
 const RADIANS = Math.PI / 180;
 
@@ -72,54 +73,50 @@ export function siteFor(id) {
 }
 
 /** How fine a mesh a given number of folds across the patch needs. */
-export function patchColumns(folds) {
+function patchColumns(folds) {
   return Math.round(folds * CELLS_PER_FOLD);
 }
 
 /** Fold wavelength in radians, from the number wanted across the patch. */
-export function patchWavelength(span, folds) {
+function patchWavelength(span, folds) {
   return (span * RADIANS) / folds;
 }
 
 /**
- * A lattice over one window, shaped exactly like `sphereMesh`'s so everything
- * downstream takes it unchanged. The longitude span is widened by 1/cos(lat) so
+ * A lattice over one window. The longitude span is widened by 1/cos(lat) so
  * the patch covers roughly square ground rather than a sliver — capped, because
  * 1/cos runs away near the pole where a square patch wraps most of the way
  * around the world and stops being a patch.
  */
-export function patchMesh([centreLon, centreLat], span, columns) {
-  const rows = columns;
+function patchMesh([centreLon, centreLat], span, columns) {
   const halfLat = span / 2;
   const halfLon = Math.min(40, halfLat / Math.cos(centreLat * RADIANS));
-  const count = (columns + 1) * (rows + 1);
-  const lon = new Float64Array(count);
-  const lat = new Float64Array(count);
-  const ux = new Float64Array(count);
-  const uy = new Float64Array(count);
-  const uz = new Float64Array(count);
-
   // A patch that would run past a pole is not a window on the globe; sliding it
   // back keeps its size rather than tapering it to a spike.
-  const top = Math.min(89, centreLat + halfLat);
-  let n = 0;
-  for (let j = 0; j <= rows; j++) {
-    const latitude = top - (span * j) / rows;
-    const phi = latitude * RADIANS;
-    const cosPhi = Math.cos(phi);
-    const sinPhi = Math.sin(phi);
-    for (let i = 0; i <= columns; i++) {
-      const longitude = centreLon - halfLon + (2 * halfLon * i) / columns;
-      const lambda = longitude * RADIANS;
-      lon[n] = longitude;
-      lat[n] = latitude;
-      ux[n] = cosPhi * Math.sin(lambda);
-      uy[n] = sinPhi;
-      uz[n] = cosPhi * Math.cos(lambda);
-      n++;
+  const north = Math.min(89, centreLat + halfLat);
+  return latticeMesh({ west: centreLon - halfLon, north, width: 2 * halfLon, height: span }, columns, columns);
+}
+
+/**
+ * The window at `site` meshed once, with the sheet of each projection in `raws`
+ * measured over it and ruffled `folds` times across.
+ */
+export function buildPatch({ at, span, exaggerate = 1 }, raws, folds, maxLat) {
+  const mesh = patchMesh(at, span, patchColumns(folds));
+  // Fold count is global, a whole number around the world, so asking for a
+  // given number of folds across the patch is what sets the wavelength.
+  const wavelength = patchWavelength(span, folds);
+  const sheets = raws.map((raw) => {
+    const sheet = sheetField(mesh, raw, maxLat);
+    const radii = sheetWrinkle(mesh, sheet, wavelength);
+    // Near an isocol the excess is genuinely tiny, and a patch drawn to the
+    // law's own scale is a flat sheet with a hint of shading on it.
+    if (exaggerate !== 1) {
+      for (let n = 0; n < mesh.count; n++) radii[n] = 1 + (radii[n] - 1) * exaggerate;
     }
-  }
-  return { columns, rows, count, lon, lat, ux, uy, uz };
+    return { sheet, radii };
+  });
+  return { mesh, sheets };
 }
 
 /** The patch's edge as a closed [lon, lat] ring, for drawing it on a globe. */
@@ -176,45 +173,4 @@ export function patchCamera(mesh, radii, { size, cx, cy, yaw = 0, pitch = 0, til
     cx: cx - ((minX + maxX) / 2) * scale,
     cy: cy + ((minY + maxY) / 2) * scale,
   });
-}
-
-/**
- * `locator` for a window rather than a whole globe.
- *
- * The globe-wide one turns a longitude into a column by assuming the lattice
- * spans the world, which on a patch mesh puts every coastline on Earth
- * somewhere inside the window. This one uses the patch's own bounds and reports
- * anything outside them as behind the horizon, which is how `strokeOnSphere`
- * already asks to be told to stop drawing.
- */
-export function patchLocator(mesh, radii, cam) {
-  const { columns, rows } = mesh;
-  const stride = columns + 1;
-  const lonMin = mesh.lon[0];
-  const lonMax = mesh.lon[columns];
-  const latMax = mesh.lat[0];
-  const latMin = mesh.lat[mesh.count - 1];
-  const point = [0, 0, 0];
-
-  const corner = (p0, fu, fv, axis) =>
-    axis[p0] * (1 - fu) * (1 - fv) +
-    axis[p0 + 1] * fu * (1 - fv) +
-    axis[p0 + stride] * (1 - fu) * fv +
-    axis[p0 + stride + 1] * fu * fv;
-
-  return (lon, lat) => {
-    if (lon < lonMin || lon > lonMax || lat < latMin || lat > latMax) return { x: 0, y: 0, z: -1 };
-    const u = ((lon - lonMin) / (lonMax - lonMin)) * columns;
-    const v = ((latMax - lat) / (latMax - latMin)) * rows;
-    const i = Math.min(columns - 1, Math.floor(u));
-    const j = Math.min(rows - 1, Math.floor(v));
-    const p0 = j * stride + i;
-    const r = corner(p0, u - i, v - j, radii);
-
-    const phi = lat * RADIANS;
-    const lambda = lon * RADIANS;
-    const cosPhi = Math.cos(phi);
-    cam.view(cosPhi * Math.sin(lambda) * r, Math.sin(phi) * r, cosPhi * Math.cos(lambda) * r, point);
-    return { x: cam.screenX(point[0]), y: cam.screenY(point[1]), z: point[2] };
-  };
 }

@@ -4,8 +4,8 @@
 //   node scripts/report.mjs mercator robinson
 //   node scripts/report.mjs --list
 
-import { CATALOG } from '../src/lib/catalog.js';
-import { buildPair, sampleField } from '../src/lib/diff.js';
+import { CATALOG } from '../src/math/catalog.js';
+import { buildPair, sampleField } from '../src/math/diff.js';
 
 const args = process.argv.slice(2);
 

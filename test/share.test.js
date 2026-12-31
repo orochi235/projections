@@ -1,37 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CATALOG } from '../src/lib/catalog.js';
-import { PATCH_SITES } from '../src/lib/patch.js';
-import { decodeState, encodeState, readLink } from '../src/lib/share.js';
-
-const DEFAULTS = {
-  idA: 'mercator',
-  idB: 'equalEarth',
-  mode: 'globe',
-  rotate: 0,
-  columns: 72,
-  morphT: 0.5,
-  globeLayer: 'relief',
-  reliefSource: 'area',
-  contrast: 1,
-  shadeStrain: true,
-  tilt: 0.32,
-  globeColumns: 180,
-  exaggeration: 0.22,
-  wavelength: 0.22,
-  morphBare: true,
-  morphDots: true,
-  morphCells: false,
-  morphTiles: false,
-  morphAnchor: true,
-  morphTissot: false,
-  morphPlay: false,
-  morphShore: true,
-  studCount: 1400,
-  patchSite: 'isocol',
-  patchFolds: 4.5,
-};
+import { CATALOG } from '../src/math/catalog.js';
+import { RELIEF_SOURCES } from '../src/math/globeView.js';
+import { PATCH_SITES } from '../src/math/patch.js';
+import { GLOBE_LAYERS } from '../src/render/globe.js';
+import { MODES } from '../src/render/modes.js';
+import { DEFAULTS } from '../src/state/defaults.js';
+import { decodeState, encodeState, readLink } from '../src/state/share.js';
 
 test('the defaults need no hash at all', () => {
   assert.equal(encodeState(DEFAULTS, DEFAULTS), '');
@@ -147,13 +123,68 @@ test('switch groups keep the codes links were written with', () => {
   assert.equal(decodeState('EUY').morphAnchor, true);
 });
 
-test('every projection and site has a link code of its own', () => {
-  for (const { id } of CATALOG) {
-    assert.equal(decodeState(encodeState({ ...DEFAULTS, idA: id, idB: id }, DEFAULTS)).idA ?? DEFAULTS.idA, id);
+test('everything the app offers has a link code of its own', () => {
+  const offered = {
+    idA: CATALOG.map(({ id }) => id),
+    idB: CATALOG.map(({ id }) => id),
+    mode: Object.keys(MODES),
+    globeLayer: Object.keys(GLOBE_LAYERS),
+    reliefSource: Object.keys(RELIEF_SOURCES),
+    patchSite: PATCH_SITES.map(({ id }) => id),
+  };
+  for (const [key, ids] of Object.entries(offered)) {
+    for (const id of ids) {
+      const back = { ...DEFAULTS, ...decodeState(encodeState({ ...DEFAULTS, [key]: id }, DEFAULTS)) };
+      assert.equal(back[key], id, `${key}: ${id}`);
+    }
   }
-  for (const { id } of PATCH_SITES) {
-    assert.equal(decodeState(encodeState({ ...DEFAULTS, patchSite: id }, DEFAULTS)).patchSite ?? DEFAULTS.patchSite, id);
+});
+
+test('an id with no link code throws rather than linking to something else', () => {
+  for (const key of ['idA', 'idB', 'mode', 'globeLayer', 'reliefSource', 'patchSite']) {
+    assert.throws(() => encodeState({ ...DEFAULTS, [key]: 'unheard-of' }, DEFAULTS), /unheard-of/, key);
   }
+});
+
+test('the codes in links already shared mean what they did', () => {
+  const read = (code, byte) => Object.values(decodeState(Buffer.from([code, byte]).toString('base64url')))[0];
+  const all = (code, count) => Array.from({ length: count }, (_, byte) => read(code, byte));
+  assert.deepEqual(all(2, 6), ['outlines', 'displacement', 'area', 'angle', 'morph', 'globe']);
+  assert.deepEqual(all(3, 5), ['relief', 'wrinkle', 'relief', 'patch', 'arcs']);
+  assert.deepEqual(all(4, 3), ['area', 'angle', 'strain']);
+  assert.deepEqual(all(5, 4), ['isocol', 'standard', 'crushed', 'handover']);
   // Mollweide was written as byte 10 before the codes left CATALOG's order.
-  assert.equal(decodeState('AAo').idA, 'mollweide');
+  assert.equal(read(0, 10), 'mollweide');
+
+  // Written by an earlier build, with every setting moved.
+  assert.deepEqual(readLink('AAsBEwIEAwMEAgUCBhUHRggICTgKUAw-DUEODQ8JEAUROBIA'), {
+    unread: null,
+    settings: {
+      idA: 'sinusoidal',
+      idB: 'winkel3',
+      mode: 'morph',
+      globeLayer: 'patch',
+      reliefSource: 'strain',
+      patchSite: 'crushed',
+      rotate: -75,
+      morphT: 0.35,
+      contrast: 4,
+      tilt: -0.44,
+      exaggeration: 0.4,
+      wavelength: 0.31,
+      patchFolds: 6.5,
+      studCount: 2600,
+      columns: 108,
+      globeColumns: 450,
+      shadeStrain: false,
+      morphBare: false,
+      morphDots: false,
+      morphCells: true,
+      morphTiles: true,
+      morphTissot: true,
+      morphAnchor: false,
+      morphPlay: false,
+      morphShore: false,
+    },
+  });
 });

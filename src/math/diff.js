@@ -1,6 +1,7 @@
 import { geoPath, geoProjection } from 'd3-geo';
 import { lookup } from './catalog.js';
 import { areaNormalization, distortion, interpolateRaw, scaleRaw } from './distortion.js';
+import { percentile } from './stats.js';
 
 const RADIANS = Math.PI / 180;
 
@@ -203,16 +204,35 @@ function summarize(nodes, entryA, entryB) {
     return { areal: Math.sqrt(areal / weight), angular: Math.sqrt(angular / weight) };
   };
 
-  const displacements = nodes.map((node) => node.displacement).filter(Number.isFinite);
-  displacements.sort((x, y) => x - y);
+  const displacements = nodes.map((node) => node.displacement);
 
   return {
     a: { name: entryA.name, ...side('localA') },
     b: { name: entryB.name, ...side('localB') },
     displacement: {
-      median: displacements[Math.floor(displacements.length / 2)] ?? NaN,
-      p95: displacements[Math.floor(displacements.length * 0.95)] ?? NaN,
-      max: displacements[displacements.length - 1] ?? NaN,
+      median: percentile(displacements, 0.5),
+      p95: percentile(displacements, 0.95),
+      max: percentile(displacements, 1),
     },
   };
+}
+
+/**
+ * Where map B actually shows the ground that map A puts at each graticule node.
+ * Reading one map as though it were the other lands you at the far end of the
+ * arc.
+ */
+export function readingErrors(pair, step = 15) {
+  const arcs = [];
+  if (!pair.projB.invert) return arcs;
+  for (let lat = pair.maxLat - step; lat > -pair.maxLat; lat -= step) {
+    for (let lon = -180; lon < 180; lon += step) {
+      const plane = pair.projA([lon, lat]);
+      if (!plane || !Number.isFinite(plane[0])) continue;
+      const back = pair.projB.invert(plane);
+      if (!back || !Number.isFinite(back[0]) || Math.abs(back[1]) > pair.maxLat) continue;
+      arcs.push([lon, lat, back[0], back[1]]);
+    }
+  }
+  return arcs;
 }

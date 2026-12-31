@@ -16,20 +16,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-import { lookup } from '../src/lib/catalog.js';
-import { buildPair } from '../src/lib/diff.js';
-import { distortion } from '../src/lib/distortion.js';
-import { buildFrame } from '../src/lib/globe.js';
-import { intensityStep, PALETTE, shadeStep } from '../src/lib/palette.js';
-import {
-  PATCH_SITES,
-  patchCamera,
-  patchColumns,
-  patchLocator,
-  patchMesh,
-  patchWavelength,
-} from '../src/lib/patch.js';
-import { sheetField, sheetWrinkle } from '../src/lib/relief.js';
+import { lookup } from '../src/math/catalog.js';
+import { buildPair } from '../src/math/diff.js';
+import { distortion } from '../src/math/distortion.js';
+import { buildFrame, locator, quadCorners } from '../src/math/globe.js';
+import { intensityStep, PALETTE, shadeStep } from '../src/render/palette.js';
+import { buildPatch, PATCH_SITES, patchCamera } from '../src/math/patch.js';
+import { patchStrain } from '../src/math/stats.js';
 
 const RADIANS = Math.PI / 180;
 
@@ -67,14 +60,6 @@ function graticule(mesh, step = 5) {
   return lines;
 }
 
-/** The 90th percentile of a patch's own excess, so each one is legible alone. */
-function strainCap(sheet, count) {
-  const values = [];
-  for (let n = 0; n < count; n++) if (sheet.defined[n]) values.push(sheet.excess[n]);
-  values.sort((x, y) => x - y);
-  return Math.max(1e-4, values[Math.floor(values.length * 0.9)] ?? 1e-4);
-}
-
 /**
  * One patch as an SVG fragment. The quad loop mirrors `drawGlobe`: painter's
  * order out of `buildFrame`, one flat fill per cell, the shared corners closing
@@ -83,25 +68,22 @@ function strainCap(sheet, count) {
 function renderPatch(mesh, radii, sheet, colour, tile) {
   const cam = patchCamera(mesh, radii, { size: tile - 8, cx: tile / 2, cy: tile / 2 });
   const frame = buildFrame(mesh, radii, cam);
-  const { sx, sy, order, shade, columns } = frame;
+  const { sx, sy, order, shade } = frame;
 
   const px = (v) => v.toFixed(1);
   const py = (v) => v.toFixed(1);
 
-  const cap = strainCap(sheet, mesh.count);
-  const stride = columns + 1;
+  const cap = patchStrain(sheet);
   const parts = [];
   for (let k = 0; k < order.length; k++) {
     const q = order[k];
-    const i = q % columns;
-    const p0 = ((q - i) / columns) * stride + i;
-    const p3 = p0 + stride;
-    const tint = intensityStep(colour, (sheet.excess[p0] + sheet.excess[p3 + 1]) / 2 / cap);
-    const points = [p0, p0 + 1, p3 + 1, p3].map((p) => `${px(sx[p])},${py(sy[p])}`).join(' ');
+    const corners = quadCorners(frame, q);
+    const tint = intensityStep(colour, (sheet.excess[corners[0]] + sheet.excess[corners[2]]) / 2 / cap);
+    const points = corners.map((p) => `${px(sx[p])},${py(sy[p])}`).join(' ');
     parts.push(`<polygon points="${points}" fill="${shadeStep(tint, shade[q])}"/>`);
   }
 
-  const locate = patchLocator(mesh, radii, cam);
+  const locate = locator(mesh, radii, cam);
   for (const run of graticule(mesh)) {
     const d = run
       .map(([lon, lat], index) => {
@@ -130,17 +112,9 @@ PATCH_SITES.forEach((patch, index) => {
   const plates = [];
   const readings = [];
   for (const lon of lons) {
-    const mesh = patchMesh([lon, patch.at[1]], span, patchColumns(options.folds));
-    const sheet = sheetField(mesh, pair.rawA, pair.maxLat);
-
-    // Fold count is global — a whole number around the world — so asking for a
-    // given number of folds across the patch is what sets the wavelength.
-    const radii = sheetWrinkle(mesh, sheet, patchWavelength(span, options.folds));
-    // Near an isocol the excess is genuinely tiny, and a patch drawn to the
-    // law's own scale is a flat sheet with a hint of shading on it.
-    if (patch.exaggerate) {
-      for (let n = 0; n < mesh.count; n++) radii[n] = 1 + (radii[n] - 1) * patch.exaggerate;
-    }
+    const site = { ...patch, at: [lon, patch.at[1]] };
+    const { mesh, sheets } = buildPatch(site, [pair.rawA], options.folds, pair.maxLat);
+    const [{ sheet, radii }] = sheets;
 
     const local = distortion(pair.rawA, lon * RADIANS, patch.at[1] * RADIANS);
     readings.push(

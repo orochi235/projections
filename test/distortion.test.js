@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { geoContains, geoEquirectangularRaw, geoMercatorRaw, geoPath } from 'd3-geo';
-import { CATALOG, lookup } from '../src/lib/catalog.js';
-import { areaNormalization, distortion, scaleRaw } from '../src/lib/distortion.js';
-import { buildPair, sampleField } from '../src/lib/diff.js';
+import { CATALOG, lookup } from '../src/math/catalog.js';
+import { areaNormalization, distortion, scaleRaw } from '../src/math/distortion.js';
+import { buildPair, sampleField } from '../src/math/diff.js';
 
 const RADIANS = Math.PI / 180;
 const at = (raw, lon, lat) => distortion(raw, lon * RADIANS, lat * RADIANS);

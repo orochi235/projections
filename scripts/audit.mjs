@@ -9,12 +9,11 @@
 // Both default to the equal-area and pseudocylindrical families, which are
 // where the two questions come up.
 
-import { CATALOG } from '../src/lib/catalog.js';
-import { distortion } from '../src/lib/distortion.js';
+import { CATALOG } from '../src/math/catalog.js';
+import { distortion } from '../src/math/distortion.js';
 
 const RADIANS = Math.PI / 180;
 const STEP = 0.25; // degrees, for the area integration
-const EPS = 1e-5; // radians, matching distortion.js
 
 const DEFAULTS = ['equalEarth', 'boggs', 'mollweide', 'sinusoidal', 'robinson', 'winkel3'];
 const PARALLELS = [66.5, 60, 30, 0, -30, -60];
@@ -28,29 +27,19 @@ const lookup = (id) => {
   return entry;
 };
 
-/** Planar area of one lon/lat cell: |det d(x,y)/d(lambda,phi)|. */
-function jacobian(raw, lambda, phi) {
-  const [xl0, yl0] = raw(lambda - EPS, phi);
-  const [xl1, yl1] = raw(lambda + EPS, phi);
-  const [xp0, yp0] = raw(lambda, phi - EPS);
-  const [xp1, yp1] = raw(lambda, phi + EPS);
-  const det = Math.abs(
-    ((xl1 - xl0) / (2 * EPS)) * ((yp1 - yp0) / (2 * EPS)) -
-      ((xp1 - xp0) / (2 * EPS)) * ((yl1 - yl0) / (2 * EPS)),
-  );
-  return Number.isFinite(det) ? det : 0;
-}
-
 /**
- * Ink between two parallels. Integrating the Jacobian rather than measuring the
+ * Ink between two parallels. Integrating the area factor rather than measuring the
  * projected outline, because a pointed-pole map and a pole-line map bound that
  * region with different shapes and the same integral covers both.
  */
 function sheetArea(raw, latFrom, latTo) {
   let total = 0;
   for (let lat = latFrom; lat < latTo; lat += STEP) {
+    const phi = (lat + STEP / 2) * RADIANS;
+    const ground = Math.cos(phi) * (STEP * RADIANS) ** 2;
     for (let lon = -180; lon < 180; lon += STEP) {
-      total += jacobian(raw, (lon + STEP / 2) * RADIANS, (lat + STEP / 2) * RADIANS) * (STEP * RADIANS) ** 2;
+      const local = distortion(raw, (lon + STEP / 2) * RADIANS, phi);
+      if (local) total += local.areal * ground;
     }
   }
   return total;
