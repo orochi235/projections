@@ -216,3 +216,23 @@ function summarize(nodes, entryA, entryB) {
     },
   };
 }
+
+/**
+ * Where map B actually shows the ground that map A puts at each graticule node.
+ * Reading one map as though it were the other lands you at the far end of the
+ * arc.
+ */
+export function readingErrors(pair, step = 15) {
+  const arcs = [];
+  if (!pair.projB.invert) return arcs;
+  for (let lat = pair.maxLat - step; lat > -pair.maxLat; lat -= step) {
+    for (let lon = -180; lon < 180; lon += step) {
+      const plane = pair.projA([lon, lat]);
+      if (!plane || !Number.isFinite(plane[0])) continue;
+      const back = pair.projB.invert(plane);
+      if (!back || !Number.isFinite(back[0]) || Math.abs(back[1]) > pair.maxLat) continue;
+      arcs.push([lon, lat, back[0], back[1]]);
+    }
+  }
+  return arcs;
+}
