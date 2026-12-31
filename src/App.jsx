@@ -4,12 +4,13 @@ import landTopology from 'world-atlas/land-110m.json';
 import Controls from './components/Controls.jsx';
 import DiffCanvas from './components/DiffCanvas.jsx';
 import Legend from './components/Legend.jsx';
-import { buildPair, readingErrors, sampleField } from './math/diff.js';
+import { buildPair, sampleField } from './math/diff.js';
 import { distortion } from './math/distortion.js';
-import { sphereMesh, unitRadii } from './math/globe.js';
-import { globeField, peakAmplitude, reliefRadii, wrinkleRadii } from './math/relief.js';
+import { sphereMesh } from './math/globe.js';
+import { globeViewFor } from './math/globeView.js';
+import { globeField } from './math/relief.js';
 import { buildPatch, patchOutline, siteFor } from './math/patch.js';
-import { FLAT_FLOOR, meshRange, patchStrain, robustRange, robustStrain, spread } from './math/stats.js';
+import { robustRange, robustStrain } from './math/stats.js';
 import { DEFAULTS } from './state/defaults.js';
 import { useHashState } from './state/useHashState.js';
 
@@ -155,74 +156,13 @@ export default function App() {
     [mesh, measured],
   );
 
-  const globe = useMemo(() => {
-    if (!mesh || !measured) return null;
-    const { globeLayer, wavelength, exaggeration, rotate, tilt } = settings;
-    const shared = {
-      mesh,
-      field: measured,
-      layer: globeLayer,
-      yaw: rotate * RADIANS,
-      pitch: tilt,
-      names: { a: pair.entryA.name, b: pair.entryB.name },
-    };
-
-    if (globeLayer === 'patch') {
-      if (!patch) return null;
-      const [a, b] = patch.sheets;
-      return {
-        ...shared,
-        mesh: patch.mesh,
-        site: patch.site,
-        sheetA: a.sheet,
-        sheetB: b.sheet,
-        radiiA: a.radii,
-        radiiB: b.radii,
-        // Each patch is capped on its own spread: a window at the pole and one
-        // on the equator share no useful scale.
-        strainScale: Math.max(patchStrain(a.sheet), patchStrain(b.sheet)) / settings.contrast,
-        window: { mesh, outline: patch.outline, at: patch.site.at },
-      };
-    }
-
-    if (globeLayer === 'wrinkle') {
-      return {
-        ...shared,
-        strainScale: settings.shadeStrain ? strainCap / settings.contrast : 0,
-        radiiA: wrinkleRadii(mesh, measured, 'a', wavelength),
-        radiiB: wrinkleRadii(mesh, measured, 'b', wavelength),
-        peak: {
-          a: peakAmplitude(mesh, measured, 'a', wavelength),
-          b: peakAmplitude(mesh, measured, 'b', wavelength),
-        },
-      };
-    }
-    if (globeLayer === 'arcs') {
-      return { ...shared, radii: unitRadii(mesh), arcs: readingErrors(pair) };
-    }
-
-    const source = settings.reliefSource;
-    const values =
-      source === 'angle'
-        ? measured.angularDelta
-        : source === 'strain'
-          ? measured.strainDelta
-          : measured.arealRatio;
-    const range =
-      source === 'angle'
-        ? angleRange
-        : source === 'strain'
-          ? meshRange(measured, measured.strainDelta, 0.05) / settings.contrast
-          : areaRange;
-    return {
-      ...shared,
-      source,
-      values,
-      range,
-      flat: spread(measured, values) < FLAT_FLOOR[source],
-      radii: reliefRadii(mesh, values, { range, amplitude: exaggeration }),
-    };
-  }, [mesh, measured, patch, pair, areaRange, angleRange, strainCap, settings]);
+  const globe = useMemo(
+    () =>
+      mesh && measured
+        ? globeViewFor(settings, { pair, mesh, measured, patch, strainCap, areaRange, angleRange })
+        : null,
+    [mesh, measured, patch, pair, areaRange, angleRange, strainCap, settings],
+  );
 
   const probe = useMemo(() => {
     if (onGlobe || !pointer || !pair.projA.invert) return null;
