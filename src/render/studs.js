@@ -53,10 +53,13 @@ export function studRadius(count) {
 // raster this size is finer than the 110m coastline it is drawn from.
 const MASK_WIDTH = 2048;
 const MASK_HEIGHT = 1024;
-let landMask = null;
+// By the land itself: it is held to the compared domain, so a pair with a
+// different limit brings different ground near the poles.
+const maskCache = new WeakMap();
 
 function maskOf(land) {
-  if (landMask) return landMask;
+  let mask = maskCache.get(land);
+  if (mask) return mask;
   const canvas =
     typeof OffscreenCanvas === 'function'
       ? new OffscreenCanvas(MASK_WIDTH, MASK_HEIGHT)
@@ -70,16 +73,22 @@ function maskOf(land) {
   geoPath(plate, ctx)(land);
   ctx.fill();
   const { data } = ctx.getImageData(0, 0, MASK_WIDTH, MASK_HEIGHT);
-  landMask = new Uint8Array(MASK_WIDTH * MASK_HEIGHT);
-  for (let i = 0; i < landMask.length; i++) landMask[i] = data[i * 4] > 127 ? 1 : 0;
-  return landMask;
+  mask = new Uint8Array(MASK_WIDTH * MASK_HEIGHT);
+  for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4] > 127 ? 1 : 0;
+  maskCache.set(land, mask);
+  return mask;
 }
 
-const shoreCache = new Map();
+const shoreCache = new WeakMap();
 
-/** Which studs stand on land. Fixed for a count, so it is asked for once. */
+/** Which studs stand on land. Fixed for a coastline and a count, so it is asked for once. */
 export function studShore(land, count) {
-  let shore = shoreCache.get(count);
+  let byCount = shoreCache.get(land);
+  if (!byCount) {
+    byCount = new Map();
+    shoreCache.set(land, byCount);
+  }
+  let shore = byCount.get(count);
   if (shore) return shore;
   const mask = maskOf(land);
   shore = new Uint8Array(count);
@@ -88,7 +97,7 @@ export function studShore(land, count) {
     const y = Math.min(MASK_HEIGHT - 1, Math.max(0, Math.floor(((90 - lat) / 180) * MASK_HEIGHT)));
     shore[index] = mask[y * MASK_WIDTH + x];
   });
-  shoreCache.set(count, shore);
+  byCount.set(count, shore);
   return shore;
 }
 
