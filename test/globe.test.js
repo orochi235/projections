@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { geoEquirectangularRaw, geoMercatorRaw } from 'd3-geo';
-import { lookup } from '../src/lib/catalog.js';
-import { buildPair, sampleField } from '../src/lib/diff.js';
-import { areaNormalization, distortion, scaleRaw } from '../src/lib/distortion.js';
-import { buildFrame, camera, sphereMesh, unitRadii } from '../src/lib/globe.js';
+import { lookup } from '../src/math/catalog.js';
+import { buildPair, sampleField } from '../src/math/diff.js';
+import { areaNormalization, distortion, scaleRaw } from '../src/math/distortion.js';
+import { buildFrame, camera, sphereMesh, unitRadii } from '../src/math/globe.js';
 import {
   amplitudeFor,
   foldGeometry,
@@ -12,7 +12,7 @@ import {
   MAX_SLOPE,
   reliefRadii,
   wrinkleRadii,
-} from '../src/lib/relief.js';
+} from '../src/math/relief.js';
 
 const RADIANS = Math.PI / 180;
 const DEGREES = 180 / Math.PI;

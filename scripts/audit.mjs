@@ -9,8 +9,8 @@
 // Both default to the equal-area and pseudocylindrical families, which are
 // where the two questions come up.
 
-import { CATALOG } from '../src/lib/catalog.js';
-import { distortion } from '../src/lib/distortion.js';
+import { CATALOG } from '../src/math/catalog.js';
+import { distortion } from '../src/math/distortion.js';
 
 const RADIANS = Math.PI / 180;
 const STEP = 0.25; // degrees, for the area integration

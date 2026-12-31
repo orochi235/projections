@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { draw } from '../lib/render.js';
+import { draw } from '../render/modes.js';
 
 /**
  * Owns the drawing surface only. It reports its own pixel size upward so the

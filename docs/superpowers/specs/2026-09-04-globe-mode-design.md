@@ -97,13 +97,13 @@ a 1136×846 canvas at devicePixelRatio 2. Two things matter more than they look:
 ## Files
 
 ```
-src/lib/globe.js       mesh, camera, cull, depth sort, screen projection, and
+src/math/globe.js       mesh, camera, cull, depth sort, screen projection, and
                        `locator` for drawing coastlines on the displaced
                        surface. Pure — no React, no DOM, no canvas.
-src/lib/relief.js      the three fields, plus the polar cap
-src/lib/distortion.js  + `theta`, the Tissot major axis bearing
-src/lib/palette.js     + `shade`, and quantized `divergingStep` / `shadeStep`
-src/lib/render.js      + `renderGlobe`
+src/math/relief.js      the three fields, plus the polar cap
+src/math/distortion.js  + `theta`, the Tissot major axis bearing
+src/render/palette.js     + `shade`, and quantized `divergingStep` / `shadeStep`
+src/render/modes.js      + `renderGlobe`
 ```
 
 Past the compared domain there is nothing to measure, and leaving those vertices

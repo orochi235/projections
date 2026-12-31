@@ -16,11 +16,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-import { lookup } from '../src/lib/catalog.js';
-import { buildPair } from '../src/lib/diff.js';
-import { distortion } from '../src/lib/distortion.js';
-import { buildFrame } from '../src/lib/globe.js';
-import { intensityStep, PALETTE, shadeStep } from '../src/lib/palette.js';
+import { lookup } from '../src/math/catalog.js';
+import { buildPair } from '../src/math/diff.js';
+import { distortion } from '../src/math/distortion.js';
+import { buildFrame } from '../src/math/globe.js';
+import { intensityStep, PALETTE, shadeStep } from '../src/render/palette.js';
 import {
   PATCH_SITES,
   patchCamera,
@@ -28,8 +28,8 @@ import {
   patchLocator,
   patchMesh,
   patchWavelength,
-} from '../src/lib/patch.js';
-import { sheetField, sheetWrinkle } from '../src/lib/relief.js';
+} from '../src/math/patch.js';
+import { sheetField, sheetWrinkle } from '../src/math/relief.js';
 
 const RADIANS = Math.PI / 180;
 

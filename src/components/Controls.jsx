@@ -1,6 +1,6 @@
-import { CATALOG, FAMILIES } from '../lib/catalog.js';
-import { PATCH_SITES, siteFor } from '../lib/patch.js';
-import { MODES } from '../lib/render.js';
+import { CATALOG, FAMILIES } from '../math/catalog.js';
+import { PATCH_SITES, siteFor } from '../math/patch.js';
+import { MODES } from '../render/modes.js';
 
 const RELIEF_SOURCES = [
   ['area', 'Area', 'the ground each map inflates'],

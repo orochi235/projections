@@ -86,7 +86,7 @@ needs at least a 5.5-to-1 stretch somewhere before it will lie flat.
 
 ## How the numbers are worked out
 
-`src/lib/distortion.js` is the whole of the mathematics and is independent of
+`src/math/distortion.js` is the whole of the mathematics and is independent of
 React and of the browser.
 
 For a raw projection — a plain function from (λ, φ) in radians to plane
@@ -132,16 +132,16 @@ comparison cover the same ground.
 ## Layout
 
 ```
-src/lib/catalog.js      the projection list, with per-projection latitude limits
-src/lib/distortion.js   Jacobian, Tissot, area normalization, morph
-src/lib/diff.js         fits the pair to a shared box, samples the mesh, scores
-src/lib/globe.js        sphere mesh, camera, depth sort, screen projection
-src/lib/relief.js       the three globe fields: relief, wrinkle, arcs
-src/lib/render.js       canvas drawing for each mode
-src/lib/palette.js      the two hues and the diverging ramp
-src/components/         controls, canvas, legend
-scripts/report.mjs      the same comparison, headless
-test/                   closed-form checks on the math
+src/math/catalog.js       the projection list, with per-projection latitude limits
+src/math/distortion.js    Jacobian, Tissot, area normalization, morph
+src/math/diff.js          fits the pair to a shared box, samples the mesh, scores
+src/math/globe.js         sphere mesh, camera, depth sort, screen projection
+src/math/relief.js        the three globe fields: relief, wrinkle, arcs
+src/render/modes.js       canvas drawing for each mode
+src/render/palette.js     the two hues and the diverging ramp
+src/components/           controls, canvas, legend
+scripts/report.mjs        the same comparison, headless
+test/                     closed-form checks on the math
 ```
 
 ## Licence

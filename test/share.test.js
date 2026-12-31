@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CATALOG } from '../src/lib/catalog.js';
-import { PATCH_SITES } from '../src/lib/patch.js';
-import { decodeState, encodeState, readLink } from '../src/lib/share.js';
+import { CATALOG } from '../src/math/catalog.js';
+import { PATCH_SITES } from '../src/math/patch.js';
+import { decodeState, encodeState, readLink } from '../src/state/share.js';
 
 const DEFAULTS = {
   idA: 'mercator',

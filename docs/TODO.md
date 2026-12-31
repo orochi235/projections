@@ -2,7 +2,7 @@
 
 ## An old share link opens with today's defaults
 
-`src/lib/share.js:encodeState` writes only the settings that differ from the defaults, and
+`src/state/share.js:encodeState` writes only the settings that differ from the defaults, and
 `decodeState` hands back only what the token carried, for the caller to lay over the current
 defaults. So when a release changes a default (a column count, the starting mode, a morph switch),
 every link shared before it opens on the new value for that setting, not the view that was linked.

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildPair } from '../src/lib/diff.js';
-import { indicatrix } from '../src/lib/render.js';
+import { buildPair } from '../src/math/diff.js';
+import { indicatrix } from '../src/render/modes.js';
 
 const pair = buildPair({ idA: 'mercator', idB: 'equalEarth', width: 900, height: 500 });
 

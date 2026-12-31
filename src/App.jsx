@@ -4,18 +4,18 @@ import landTopology from 'world-atlas/land-110m.json';
 import Controls from './components/Controls.jsx';
 import DiffCanvas from './components/DiffCanvas.jsx';
 import Legend from './components/Legend.jsx';
-import { buildPair, sampleField } from './lib/diff.js';
-import { distortion } from './lib/distortion.js';
-import { sphereMesh, unitRadii } from './lib/globe.js';
-import { encodeState, readLink } from './lib/share.js';
-import { globeField, peakAmplitude, reliefRadii, sheetField, sheetWrinkle, wrinkleRadii } from './lib/relief.js';
+import { buildPair, sampleField } from './math/diff.js';
+import { distortion } from './math/distortion.js';
+import { sphereMesh, unitRadii } from './math/globe.js';
+import { encodeState, readLink } from './state/share.js';
+import { globeField, peakAmplitude, reliefRadii, sheetField, sheetWrinkle, wrinkleRadii } from './math/relief.js';
 import {
   patchColumns,
   patchMesh,
   patchOutline,
   patchWavelength,
   siteFor,
-} from './lib/patch.js';
+} from './math/patch.js';
 
 const LAND = feature(landTopology, landTopology.objects.land);
 const RADIANS = Math.PI / 180;

@@ -1,7 +1,7 @@
 import { geoEquirectangular, geoGraticule10, geoInterpolate, geoPath } from 'd3-geo';
 import { geoVoronoi } from 'd3-geo-voronoi';
-import { buildFrame, camera, locator, unitRadii } from './globe.js';
-import { patchCamera, patchLocator } from './patch.js';
+import { buildFrame, camera, locator, unitRadii } from '../math/globe.js';
+import { patchCamera, patchLocator } from '../math/patch.js';
 import { diverging, divergingStep, intensityStep, PALETTE, shadeStep } from './palette.js';
 
 const GRATICULE = geoGraticule10();
