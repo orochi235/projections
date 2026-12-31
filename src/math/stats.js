@@ -1,25 +1,33 @@
 /** How far a measured field reaches, for the color scales and the legend. */
 
+/** The value `p` of the way up the finite entries, 1 being the largest; NaN if there are none. */
+export function percentile(values, p) {
+  const sorted = Float64Array.from(values.filter((value) => Number.isFinite(value))).sort();
+  if (!sorted.length) return NaN;
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
+}
+
+/** A percentile to fit a scale to: never under `floor`, and `floor` where nothing was measured. */
+function scaleTop(values, p, floor, empty = floor) {
+  const top = percentile(values, p);
+  return Number.isNaN(top) ? empty : Math.max(floor, top);
+}
+
+const whereDefined = (values, field) => values.filter((_, n) => field.defined[n]);
+
 /** Symmetric range for the diverging ramps, clipped to the 95th percentile so a
  *  couple of polar outliers cannot flatten the rest of the map to nothing. */
 export function robustRange(values, floor) {
-  const magnitudes = values
-    .filter((value) => value !== null && Number.isFinite(value))
-    .map(Math.abs)
-    .sort((x, y) => x - y);
-  if (!magnitudes.length) return floor;
-  return Math.max(floor, magnitudes[Math.floor(magnitudes.length * 0.95)]);
+  return scaleTop(
+    values.filter((value) => value !== null).map(Math.abs),
+    0.95,
+    floor,
+  );
 }
 
 /** `robustRange` over one of the globe field's per-vertex measures. */
-export function meshRange(field, values, count, floor) {
-  const magnitudes = [];
-  for (let n = 0; n < count; n++) {
-    if (field.defined[n] && Number.isFinite(values[n])) magnitudes.push(Math.abs(values[n]));
-  }
-  if (!magnitudes.length) return floor;
-  magnitudes.sort((x, y) => x - y);
-  return Math.max(floor, magnitudes[Math.floor(magnitudes.length * 0.95)]);
+export function meshRange(field, values, floor) {
+  return robustRange(whereDefined(values, field), floor);
 }
 
 // A pair that agrees exactly still measures a little above zero: the Jacobian is
@@ -31,9 +39,9 @@ export const FLAT_FLOOR = { area: 1e-4, angle: 1e-3, strain: 1e-4 };
 /** The largest difference anywhere, to tell "too small to see" from "identically
  *  zero" — two equal-area maps have no area difference at all, and no contrast
  *  setting can conjure one. */
-export function spread(field, values, count) {
+export function spread(field, values) {
   let worst = 0;
-  for (let n = 0; n < count; n++) {
+  for (let n = 0; n < values.length; n++) {
     if (field.defined[n] && Number.isFinite(values[n])) worst = Math.max(worst, Math.abs(values[n]));
   }
   return worst;
@@ -46,21 +54,12 @@ export function spread(field, values, count) {
  * white. The upper quartile puts the mid-latitudes on the ramp instead, and the
  * contrast slider moves it from there.
  */
-export function robustStrain(field, count) {
-  const values = [];
-  for (let n = 0; n < count; n++) {
-    if (field.defined[n]) values.push(Math.max(field.excessA[n], field.excessB[n]));
-  }
-  if (!values.length) return 0.05;
-  values.sort((x, y) => x - y);
-  return Math.max(0.02, values[Math.floor(values.length * 0.75)]);
+export function robustStrain(field) {
+  const worse = field.excessA.map((excess, n) => Math.max(excess, field.excessB[n]));
+  return scaleTop(whereDefined(worse, field), 0.75, 0.02, 0.05);
 }
 
 /** The 90th percentile of one patch's own excess, so each window is legible alone. */
-export function patchStrain(sheet, count) {
-  const values = [];
-  for (let n = 0; n < count; n++) if (sheet.defined[n]) values.push(sheet.excess[n]);
-  if (!values.length) return 0.05;
-  values.sort((x, y) => x - y);
-  return Math.max(1e-3, values[Math.floor(values.length * 0.9)]);
+export function patchStrain(sheet) {
+  return scaleTop(whereDefined(sheet.excess, sheet), 0.9, 1e-3, 0.05);
 }

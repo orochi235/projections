@@ -1,3 +1,4 @@
+import { percentile } from '../math/stats.js';
 import { PALETTE } from './palette.js';
 import { studLattice } from './studs.js';
 
@@ -76,8 +77,7 @@ export function drawIndicatrices(ctx, projection, studCount, maxLat) {
   }
   if (!marks.length) return;
 
-  sizes.sort((a, b) => a - b);
-  const scale = 9 / sizes[Math.floor(sizes.length / 2)];
+  const scale = 9 / percentile(sizes, 0.5);
 
   ctx.save();
   ctx.strokeStyle = PALETTE.a;

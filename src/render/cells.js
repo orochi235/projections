@@ -1,3 +1,4 @@
+import { percentile } from '../math/stats.js';
 import { PALETTE } from './palette.js';
 
 /**
@@ -87,7 +88,7 @@ function ringMoments(points) {
  * need. The tile keeps whatever shape the cell had, so its elongation is the
  * angular distortion at the same time.
  */
-export function drawCells(ctx, projection, cells, { maxLat, shrink: shrinking, anchor, shore, studCount }) {
+export function drawCells(ctx, projection, cells, { maxLat, shrink: shrinking, anchor, shore }) {
   const rings = [];
   cells.features.forEach((feature, index) => {
     // The cells capping the poles are held to the domain edge, which leaves
@@ -143,8 +144,7 @@ export function drawCells(ctx, projection, cells, { maxLat, shrink: shrinking, a
 
   // A low percentile rather than the outright minimum, for the same reason: the
   // floor should be the tightest part of the map, not its worst single cell.
-  const sorted = rings.map((ring) => ring.area).sort((a, b) => a - b);
-  const tightest = sorted[Math.floor(sorted.length * 0.05)];
+  const tightest = percentile(rings.map((ring) => ring.area), 0.05);
 
   // Each cell wears the ground it stands on, so the mosaic is a map: the
   // coastline is the boundary between the two fills rather than a line drawn

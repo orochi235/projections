@@ -1,6 +1,7 @@
 import { geoPath, geoProjection } from 'd3-geo';
 import { lookup } from './catalog.js';
 import { areaNormalization, distortion, interpolateRaw, scaleRaw } from './distortion.js';
+import { percentile } from './stats.js';
 
 const RADIANS = Math.PI / 180;
 
@@ -203,16 +204,15 @@ function summarize(nodes, entryA, entryB) {
     return { areal: Math.sqrt(areal / weight), angular: Math.sqrt(angular / weight) };
   };
 
-  const displacements = nodes.map((node) => node.displacement).filter(Number.isFinite);
-  displacements.sort((x, y) => x - y);
+  const displacements = nodes.map((node) => node.displacement);
 
   return {
     a: { name: entryA.name, ...side('localA') },
     b: { name: entryB.name, ...side('localB') },
     displacement: {
-      median: displacements[Math.floor(displacements.length / 2)] ?? NaN,
-      p95: displacements[Math.floor(displacements.length * 0.95)] ?? NaN,
-      max: displacements[displacements.length - 1] ?? NaN,
+      median: percentile(displacements, 0.5),
+      p95: percentile(displacements, 0.95),
+      max: percentile(displacements, 1),
     },
   };
 }

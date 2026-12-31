@@ -168,7 +168,7 @@ export default function App() {
   }, [onGlobe, settings.globeLayer, settings.patchSite, settings.patchFolds, pair.rawA, pair.rawB, pair.maxLat]);
 
   const strainCap = useMemo(
-    () => (mesh && measured ? robustStrain(measured, mesh.count) : 0.05),
+    () => (mesh && measured ? robustStrain(measured) : 0.05),
     [mesh, measured],
   );
 
@@ -197,7 +197,7 @@ export default function App() {
         radiiB: b.radii,
         // Each patch is capped on its own spread: a window at the pole and one
         // on the equator share no useful scale.
-        strainScale: Math.max(patchStrain(a.sheet, patch.mesh.count), patchStrain(b.sheet, patch.mesh.count)) / settings.contrast,
+        strainScale: Math.max(patchStrain(a.sheet), patchStrain(b.sheet)) / settings.contrast,
         window: { mesh, outline: patch.outline, at: patch.site.at },
       };
     }
@@ -229,14 +229,14 @@ export default function App() {
       source === 'angle'
         ? angleRange
         : source === 'strain'
-          ? meshRange(measured, measured.strainDelta, mesh.count, 0.05) / settings.contrast
+          ? meshRange(measured, measured.strainDelta, 0.05) / settings.contrast
           : areaRange;
     return {
       ...shared,
       source,
       values,
       range,
-      flat: spread(measured, values, mesh.count) < FLAT_FLOOR[source],
+      flat: spread(measured, values) < FLAT_FLOOR[source],
       radii: reliefRadii(mesh, values, { range, amplitude: exaggeration }),
     };
   }, [mesh, measured, patch, pair, areaRange, angleRange, strainCap, settings]);

@@ -30,6 +30,7 @@ import {
   patchWavelength,
 } from '../src/math/patch.js';
 import { sheetField, sheetWrinkle } from '../src/math/relief.js';
+import { patchStrain } from '../src/math/stats.js';
 
 const RADIANS = Math.PI / 180;
 
@@ -67,14 +68,6 @@ function graticule(mesh, step = 5) {
   return lines;
 }
 
-/** The 90th percentile of a patch's own excess, so each one is legible alone. */
-function strainCap(sheet, count) {
-  const values = [];
-  for (let n = 0; n < count; n++) if (sheet.defined[n]) values.push(sheet.excess[n]);
-  values.sort((x, y) => x - y);
-  return Math.max(1e-4, values[Math.floor(values.length * 0.9)] ?? 1e-4);
-}
-
 /**
  * One patch as an SVG fragment. The quad loop mirrors `drawGlobe`: painter's
  * order out of `buildFrame`, one flat fill per cell, the shared corners closing
@@ -88,7 +81,7 @@ function renderPatch(mesh, radii, sheet, colour, tile) {
   const px = (v) => v.toFixed(1);
   const py = (v) => v.toFixed(1);
 
-  const cap = strainCap(sheet, mesh.count);
+  const cap = patchStrain(sheet);
   const stride = columns + 1;
   const parts = [];
   for (let k = 0; k < order.length; k++) {

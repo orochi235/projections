@@ -32,7 +32,6 @@ export function renderMorph(ctx, state) {
       // real but invisible, so it reads as the poles quietly misaligning.
       anchor: morphAnchor && morphDots,
       shore: morphShore ? studShore(land, studCount) : null,
-      studCount,
     });
     ctx.restore();
   }
