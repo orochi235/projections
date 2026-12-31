@@ -144,6 +144,7 @@ src/render/globe.js       the globe's layers
 src/render/geometry.js    GeoJSON through a map projection, held to the domain
 src/render/palette.js     the two hues and the diverging ramp
 src/state/share.js        the view as a link
+src/state/defaults.js     the opening view, which a link is a difference from
 src/components/           controls, canvas, legend
 scripts/report.mjs        the same comparison, headless
 test/                     closed-form checks on the math

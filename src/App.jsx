@@ -7,7 +7,6 @@ import Legend from './components/Legend.jsx';
 import { buildPair, readingErrors, sampleField } from './math/diff.js';
 import { distortion } from './math/distortion.js';
 import { sphereMesh, unitRadii } from './math/globe.js';
-import { encodeState, readLink } from './state/share.js';
 import { globeField, peakAmplitude, reliefRadii, sheetField, sheetWrinkle, wrinkleRadii } from './math/relief.js';
 import {
   patchColumns,
@@ -17,46 +16,14 @@ import {
   siteFor,
 } from './math/patch.js';
 import { FLAT_FLOOR, meshRange, patchStrain, robustRange, robustStrain, spread } from './math/stats.js';
+import { DEFAULTS } from './state/defaults.js';
+import { useHashState } from './state/useHashState.js';
 
 const LAND = feature(landTopology, landTopology.objects.land);
 const RADIANS = Math.PI / 180;
 
-const INITIAL = {
-  idA: 'mercator',
-  idB: 'equalEarth',
-  mode: 'globe',
-  rotate: 0,
-  columns: 72,
-  morphT: 0.5,
-  globeLayer: 'relief',
-  reliefSource: 'area',
-  contrast: 1,
-  shadeStrain: true,
-  tilt: 0.32,
-  globeColumns: 180,
-  exaggeration: 0.22,
-  wavelength: 0.22,
-  morphBare: true,
-  morphDots: true,
-  morphCells: false,
-  morphTiles: false,
-  morphAnchor: true,
-  morphShore: true,
-  morphPlay: false,
-  morphTissot: false,
-  studCount: 1400,
-  patchSite: 'isocol',
-  patchFolds: 4.5,
-};
-
 // One end of the blend to the other.
 const MORPH_SECONDS = 4;
-
-// How often at most the address bar is rewritten. Safari throws once a page
-// passes 100 history writes in 30 seconds — a rate a dragged slider reaches
-// easily — so this stays comfortably under two a second.
-const HASH_INTERVAL = 600;
-
 
 const UNREAD = {
   all: 'This link couldn’t be read, so this is the opening view.',
@@ -64,45 +31,11 @@ const UNREAD = {
 };
 
 export default function App() {
-  // The hash is read once, at startup. Writing it on every change and reading
-  // it back would fight the controls for who owns the view.
-  const [link] = useState(() =>
-    readLink(typeof window === 'undefined' ? '' : window.location.hash.slice(1)),
-  );
-  const [settings, setSettings] = useState(() => ({ ...INITIAL, ...link.settings }));
-  const [unread, setUnread] = useState(link.unread);
-
-  // Held to a few writes a second, and skipped when the token has not changed:
-  // a dragged slider fires far faster than that and browsers rate-limit
-  // replaceState. A trailing write always lands, so the hash ends up current.
-  const lastWrite = useRef(0);
-  const written = useRef(null);
-  useEffect(() => {
-    const write = () => {
-      lastWrite.current = performance.now();
-      const token = encodeState(settings, INITIAL);
-      if (token === written.current) return;
-      written.current = token;
-      try {
-        window.history.replaceState(null, '', token ? `#${token}` : window.location.pathname);
-      } catch {
-        // Safari's rate limit throws rather than dropping the write. Left
-        // uncaught it takes the whole app down from inside an effect, which is
-        // a steep price for an address bar that is a moment out of date.
-      }
-    };
-    const since = performance.now() - lastWrite.current;
-    if (since >= HASH_INTERVAL) {
-      write();
-      return undefined;
-    }
-    const id = setTimeout(write, HASH_INTERVAL - since);
-    return () => clearTimeout(id);
-  }, [settings]);
+  const { settings, setSettings, unread, setUnread } = useHashState(DEFAULTS);
   const [size, setSize] = useState({ width: 900, height: 520 });
   const [pointer, setPointer] = useState(null);
 
-  const update = useCallback((patch) => setSettings((prev) => ({ ...prev, ...patch })), []);
+  const update = useCallback((patch) => setSettings((prev) => ({ ...prev, ...patch })), [setSettings]);
 
   // What a finger holds: sliders and the drag on the globe. One update a frame,
   // however fast the control fires. Touch delivers up to 120 events a second on
@@ -129,7 +62,7 @@ export default function App() {
         ),
       );
     });
-  }, []);
+  }, [setSettings]);
   useEffect(() => () => cancelAnimationFrame(pendingFrame.current), []);
 
   // The blend runs back and forth rather than stopping at one end: the
@@ -159,7 +92,7 @@ export default function App() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing]);
+  }, [playing, setSettings]);
   const onResize = useCallback((next) => setSize(next), []);
   const onProbe = useCallback((next) => setPointer(next), []);
   const onDrag = useCallback(
