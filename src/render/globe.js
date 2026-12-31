@@ -1,5 +1,5 @@
 import { geoInterpolate } from 'd3-geo';
-import { buildFrame, camera, locator, unitRadii } from '../math/globe.js';
+import { buildFrame, camera, locator, quadCorners, unitRadii } from '../math/globe.js';
 import { patchCamera } from '../math/patch.js';
 import { GRATICULE } from './geometry.js';
 import { divergingStep, intensityStep, PALETTE, shadeStep } from './palette.js';
@@ -52,25 +52,25 @@ function strokeOnSphere(ctx, geometry, locate, { color, width, alpha }) {
   ctx.restore();
 }
 
-/** One globe: painter's-algorithm quads, then coastline and graticule on top. */
+/**
+ * One globe: painter's-algorithm quads, then coastline and graticule on top.
+ * `quadColor` is asked by a quad's north-west and south-east vertices.
+ */
 function drawGlobe(ctx, { mesh, radii, cam, land, quadColor }) {
   const frame = buildFrame(mesh, radii, cam);
-  const { sx, sy, order, shade: lambert, columns } = frame;
-  const stride = columns + 1;
+  const { sx, sy, order, shade: lambert } = frame;
 
   for (let n = 0; n < order.length; n++) {
     const q = order[n];
-    const i = q % columns;
-    const p0 = ((q - i) / columns) * stride + i;
-    const p3 = p0 + stride;
+    const [p0, p1, p2, p3] = quadCorners(frame, q);
     // Fill only. The flat modes stroke each cell in its own colour to close the
     // seams between them, but that costs about four times what the fill does,
     // and here neighbouring quads already share their corner vertices exactly.
-    ctx.fillStyle = shadeStep(quadColor(q, p0), lambert[q]);
+    ctx.fillStyle = shadeStep(quadColor(p0, p2), lambert[q]);
     ctx.beginPath();
     ctx.moveTo(sx[p0], sy[p0]);
-    ctx.lineTo(sx[p0 + 1], sy[p0 + 1]);
-    ctx.lineTo(sx[p3 + 1], sy[p3 + 1]);
+    ctx.lineTo(sx[p1], sy[p1]);
+    ctx.lineTo(sx[p2], sy[p2]);
     ctx.lineTo(sx[p3], sy[p3]);
     ctx.fill();
   }
@@ -196,7 +196,6 @@ export function renderGlobe(ctx, state) {
   if (!globe) return;
   const { mesh, field, layer, yaw, pitch } = globe;
   const view = { yaw, pitch };
-  const stride = mesh.columns + 1;
 
   if (layer === 'patch') {
     const size = Math.min(width / 2.5, height - 96);
@@ -210,8 +209,8 @@ export function renderGlobe(ctx, state) {
         radii,
         cam,
         land,
-        quadColor: (q, p0) =>
-          intensityStep(colour, (sheet.excess[p0] + sheet.excess[p0 + stride + 1]) / 2 / globe.strainScale),
+        quadColor: (nw, se) =>
+          intensityStep(colour, (sheet.excess[nw] + sheet.excess[se]) / 2 / globe.strainScale),
       });
       caption(ctx, name, cx, height / 2 + size / 2 + 26, colour);
     }
@@ -232,8 +231,8 @@ export function renderGlobe(ctx, state) {
         cam,
         land,
         quadColor: globe.strainScale
-          ? (q, p0) =>
-              intensityStep(color, (excess[p0] + excess[p0 + stride + 1]) / 2 / globe.strainScale)
+          ? (nw, se) =>
+              intensityStep(color, (excess[nw] + excess[se]) / 2 / globe.strainScale)
           : () => color,
       });
       caption(ctx, name, cx, height / 2 + scale + 26, color);
@@ -261,8 +260,8 @@ export function renderGlobe(ctx, state) {
     radii: globe.radii,
     cam,
     land,
-    quadColor: (q, p0) => {
-      const value = (globe.values[p0] + globe.values[p0 + stride + 1]) / 2;
+    quadColor: (nw, se) => {
+      const value = (globe.values[nw] + globe.values[se]) / 2;
       return divergingStep(value / globe.range);
     },
   });

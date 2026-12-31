@@ -164,7 +164,7 @@ export function buildFrame(mesh, radii, cam) {
   return { sx, sy, vz, depth, shade, order, columns, rows };
 }
 
-/** Corner vertex indices of quad `q`, starting at its north-west node. */
+/** Corner vertex indices of quad `q`, clockwise from its north-west node. */
 export function quadCorners(frame, q) {
   const i = q % frame.columns;
   const j = (q - i) / frame.columns;

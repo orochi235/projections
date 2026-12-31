@@ -19,7 +19,7 @@ import { dirname, resolve } from 'node:path';
 import { lookup } from '../src/math/catalog.js';
 import { buildPair } from '../src/math/diff.js';
 import { distortion } from '../src/math/distortion.js';
-import { buildFrame, locator } from '../src/math/globe.js';
+import { buildFrame, locator, quadCorners } from '../src/math/globe.js';
 import { intensityStep, PALETTE, shadeStep } from '../src/render/palette.js';
 import { buildPatch, PATCH_SITES, patchCamera } from '../src/math/patch.js';
 import { patchStrain } from '../src/math/stats.js';
@@ -68,21 +68,18 @@ function graticule(mesh, step = 5) {
 function renderPatch(mesh, radii, sheet, colour, tile) {
   const cam = patchCamera(mesh, radii, { size: tile - 8, cx: tile / 2, cy: tile / 2 });
   const frame = buildFrame(mesh, radii, cam);
-  const { sx, sy, order, shade, columns } = frame;
+  const { sx, sy, order, shade } = frame;
 
   const px = (v) => v.toFixed(1);
   const py = (v) => v.toFixed(1);
 
   const cap = patchStrain(sheet);
-  const stride = columns + 1;
   const parts = [];
   for (let k = 0; k < order.length; k++) {
     const q = order[k];
-    const i = q % columns;
-    const p0 = ((q - i) / columns) * stride + i;
-    const p3 = p0 + stride;
-    const tint = intensityStep(colour, (sheet.excess[p0] + sheet.excess[p3 + 1]) / 2 / cap);
-    const points = [p0, p0 + 1, p3 + 1, p3].map((p) => `${px(sx[p])},${py(sy[p])}`).join(' ');
+    const corners = quadCorners(frame, q);
+    const tint = intensityStep(colour, (sheet.excess[corners[0]] + sheet.excess[corners[2]]) / 2 / cap);
+    const points = corners.map((p) => `${px(sx[p])},${py(sy[p])}`).join(' ');
     parts.push(`<polygon points="${points}" fill="${shadeStep(tint, shade[q])}"/>`);
   }
 
