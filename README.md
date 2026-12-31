@@ -137,8 +137,13 @@ src/math/distortion.js    Jacobian, Tissot, area normalization, morph
 src/math/diff.js          fits the pair to a shared box, samples the mesh, scores
 src/math/globe.js         sphere mesh, camera, depth sort, screen projection
 src/math/relief.js        the three globe fields: relief, wrinkle, arcs
-src/render/modes.js       canvas drawing for each mode
+src/render/modes.js       the modes, and which drawing each one uses
+src/render/flat.js        outlines, displacement, area, angle
+src/render/morph.js       the blend, with studs.js, cells.js, and tissot.js
+src/render/globe.js       the globe's layers
+src/render/geometry.js    GeoJSON through a map projection, held to the domain
 src/render/palette.js     the two hues and the diverging ramp
+src/state/share.js        the view as a link
 src/components/           controls, canvas, legend
 scripts/report.mjs        the same comparison, headless
 test/                     closed-form checks on the math

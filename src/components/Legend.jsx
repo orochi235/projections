@@ -1,5 +1,5 @@
 import { diverging, intensityStep as intensity, PALETTE } from '../render/palette.js';
-import { studArea } from '../render/modes.js';
+import { studArea } from '../render/studs.js';
 
 const STEPS = 40;
 
