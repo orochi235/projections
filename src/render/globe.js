@@ -190,79 +190,94 @@ function drawWindow(ctx, { mesh, outline, at }, { x, y, radius }) {
   ctx.restore();
 }
 
-/** The comparison put back on the sphere. */
-export function renderGlobe(ctx, state) {
-  const { globe, land, width, height } = state;
-  if (!globe) return;
-  const { mesh, field, layer, yaw, pitch } = globe;
-  const view = { yaw, pitch };
-
-  if (layer === 'patch') {
-    const size = Math.min(width / 2.5, height - 96);
-    for (const [radii, colour, cx, name, sheet] of [
-      [globe.radiiA, PALETTE.a, width * 0.27, globe.names.a, globe.sheetA],
-      [globe.radiiB, PALETTE.b, width * 0.73, globe.names.b, globe.sheetB],
-    ]) {
-      const cam = patchCamera(mesh, radii, { size, cx, cy: height / 2 - 12, ...view });
-      drawGlobe(ctx, {
-        mesh,
-        radii,
-        cam,
-        land,
-        quadColor: (nw, se) =>
-          intensityStep(colour, (sheet.excess[nw] + sheet.excess[se]) / 2 / globe.strainScale),
-      });
-      caption(ctx, name, cx, height / 2 + size / 2 + 26, colour);
-    }
-    drawWindow(ctx, globe.window, { x: 74, y: height - 74, radius: 58 });
-    return;
-  }
-
-  if (layer === 'wrinkle') {
-    const scale = Math.min(width / 4.6, height / 2.5);
-    for (const [radii, color, cx, name, excess] of [
-      [globe.radiiA, PALETTE.a, width * 0.27, globe.names.a, field.excessA],
-      [globe.radiiB, PALETTE.b, width * 0.73, globe.names.b, field.excessB],
-    ]) {
-      const cam = camera({ ...view, scale, cx, cy: height / 2 });
-      drawGlobe(ctx, {
-        mesh,
-        radii,
-        cam,
-        land,
-        quadColor: globe.strainScale
-          ? (nw, se) =>
-              intensityStep(color, (excess[nw] + excess[se]) / 2 / globe.strainScale)
-          : () => color,
-      });
-      caption(ctx, name, cx, height / 2 + scale + 26, color);
-    }
-    return;
-  }
-
-  const scale = Math.min(width, height) * 0.4;
-  const cam = camera({ ...view, scale, cx: width / 2, cy: height / 2 });
-
-  if (layer === 'arcs') {
-    const locate = drawGlobe(ctx, {
+/** One window on the globe, a sheet to a side, with where it was cut from. */
+function renderPatch(ctx, { globe, land, width, height }) {
+  const { mesh, yaw, pitch } = globe;
+  const size = Math.min(width / 2.5, height - 96);
+  for (const [radii, colour, cx, name, sheet] of [
+    [globe.radiiA, PALETTE.a, width * 0.27, globe.names.a, globe.sheetA],
+    [globe.radiiB, PALETTE.b, width * 0.73, globe.names.b, globe.sheetB],
+  ]) {
+    const cam = patchCamera(mesh, radii, { size, cx, cy: height / 2 - 12, yaw, pitch });
+    drawGlobe(ctx, {
       mesh,
-      radii: globe.radii,
+      radii,
       cam,
       land,
-      quadColor: () => PALETTE.land,
+      quadColor: (nw, se) =>
+        intensityStep(colour, (sheet.excess[nw] + sheet.excess[se]) / 2 / globe.strainScale),
     });
-    drawArcs(ctx, globe.arcs, locate);
-    return;
+    caption(ctx, name, cx, height / 2 + size / 2 + 26, colour);
   }
+  drawWindow(ctx, globe.window, { x: 74, y: height - 74, radius: 58 });
+}
 
-  drawGlobe(ctx, {
-    mesh,
-    radii: globe.radii,
-    cam,
-    land,
-    quadColor: (nw, se) => {
-      const value = (globe.values[nw] + globe.values[se]) / 2;
-      return divergingStep(value / globe.range);
-    },
-  });
+/** Each map's sheet on a globe of its own. */
+function renderWrinkle(ctx, { globe, land, width, height }) {
+  const { mesh, field, yaw, pitch } = globe;
+  const scale = Math.min(width / 4.6, height / 2.5);
+  for (const [radii, color, cx, name, excess] of [
+    [globe.radiiA, PALETTE.a, width * 0.27, globe.names.a, field.excessA],
+    [globe.radiiB, PALETTE.b, width * 0.73, globe.names.b, field.excessB],
+  ]) {
+    const cam = camera({ yaw, pitch, scale, cx, cy: height / 2 });
+    drawGlobe(ctx, {
+      mesh,
+      radii,
+      cam,
+      land,
+      quadColor: globe.strainScale
+        ? (nw, se) => intensityStep(color, (excess[nw] + excess[se]) / 2 / globe.strainScale)
+        : () => color,
+    });
+    caption(ctx, name, cx, height / 2 + scale + 26, color);
+  }
+}
+
+/** One globe filling the panel, for the layers that draw the pair as one. */
+function drawCentered(ctx, { globe, land, width, height }, quadColor) {
+  const { mesh, radii, yaw, pitch } = globe;
+  const scale = Math.min(width, height) * 0.4;
+  const cam = camera({ yaw, pitch, scale, cx: width / 2, cy: height / 2 });
+  return drawGlobe(ctx, { mesh, radii, cam, land, quadColor });
+}
+
+function renderArcs(ctx, state) {
+  const locate = drawCentered(ctx, state, () => PALETTE.land);
+  drawArcs(ctx, state.globe.arcs, locate);
+}
+
+function renderRelief(ctx, state) {
+  const { values, range } = state.globe;
+  drawCentered(ctx, state, (nw, se) => divergingStep((values[nw] + values[se]) / 2 / range));
+}
+
+// Order here is the order of the chips, as with MODES.
+export const GLOBE_LAYERS = {
+  relief: {
+    label: 'Relief',
+    hint: 'One measure of the pair as height. Bulges where the first map is the worse of the two.',
+    render: renderRelief,
+  },
+  wrinkle: {
+    label: 'Wrinkle',
+    hint: 'Each sheet laid back on the globe. Where it is too big to fit, it ruffles.',
+    render: renderWrinkle,
+  },
+  patch: {
+    label: 'Patch',
+    hint: 'One window on the globe, meshed fine enough to see the individual folds. The inset says where it was cut from.',
+    render: renderPatch,
+  },
+  arcs: {
+    label: 'Reading error',
+    hint: 'Where the second map really shows the ground the first one puts at each node.',
+    render: renderArcs,
+  },
+};
+
+/** The comparison put back on the sphere. */
+export function renderGlobe(ctx, state) {
+  if (!state.globe) return;
+  GLOBE_LAYERS[state.globe.layer].render(ctx, state);
 }

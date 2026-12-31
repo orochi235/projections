@@ -46,7 +46,6 @@ export const MODES = {
 
 export function draw(ctx, width, height, state) {
   clear(ctx, width, height);
-  const mode = MODES[state.mode] ?? MODES.outlines;
   const land = state.land && state.pair ? withinDomain(state.land, state.pair.maxLat) : state.land;
-  mode.render(ctx, { ...state, land, width, height });
+  MODES[state.mode].render(ctx, { ...state, land, width, height });
 }

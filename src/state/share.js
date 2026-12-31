@@ -11,7 +11,8 @@
  * so a decoded view is the view that was linked, not a near miss. Pure: no DOM.
  */
 
-
+// The lists below are append-only: an entry's place is its byte in links people
+// already have. A test holds each one to what the app offers.
 const MODES = ['outlines', 'displacement', 'area', 'angle', 'morph', 'globe'];
 // Slot 2 held the cloth layer. Its name is gone but its place is not: the
 // index is the byte, so removing it would renumber patch and arcs and break
@@ -37,10 +38,17 @@ const scaled = (factor, offset = 0) => ({
   get: (byte) => (byte - offset) / factor,
 });
 
-/** A setting stored as its position in a fixed list. */
-const chosen = (list, name = (entry) => entry) => ({
-  put: (value) => Math.max(0, list.findIndex((entry) => name(entry) === value)),
-  get: (byte) => name(list[byte] ?? list[0]),
+/**
+ * A setting stored as its position in a fixed list. An id with no place in it
+ * has no link, and writing one anyway would open some other view.
+ */
+const chosen = (list) => ({
+  put: (value) => {
+    const byte = list.indexOf(value);
+    if (byte < 0) throw new Error(`share: "${value}" has no link code; append it to its list`);
+    return byte;
+  },
+  get: (byte) => list[byte] ?? list[0],
   has: (byte) => byte < list.length,
 });
 

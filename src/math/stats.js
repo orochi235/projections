@@ -30,12 +30,6 @@ export function meshRange(field, values, floor) {
   return robustRange(whereDefined(values, field), floor);
 }
 
-// A pair that agrees exactly still measures a little above zero: the Jacobian is
-// a central difference, and two equal-area maps come out about 2e-7 apart in
-// log2. These are a few orders above that noise and a few below anything a
-// reader could see — 1e-4 in log2 is a hundredth of a percent of area.
-export const FLAT_FLOOR = { area: 1e-4, angle: 1e-3, strain: 1e-4 };
-
 /** The largest difference anywhere, to tell "too small to see" from "identically
  *  zero" — two equal-area maps have no area difference at all, and no contrast
  *  setting can conjure one. */
