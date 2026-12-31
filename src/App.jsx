@@ -7,14 +7,8 @@ import Legend from './components/Legend.jsx';
 import { buildPair, readingErrors, sampleField } from './math/diff.js';
 import { distortion } from './math/distortion.js';
 import { sphereMesh, unitRadii } from './math/globe.js';
-import { globeField, peakAmplitude, reliefRadii, sheetField, sheetWrinkle, wrinkleRadii } from './math/relief.js';
-import {
-  patchColumns,
-  patchMesh,
-  patchOutline,
-  patchWavelength,
-  siteFor,
-} from './math/patch.js';
+import { globeField, peakAmplitude, reliefRadii, wrinkleRadii } from './math/relief.js';
+import { buildPatch, patchOutline, siteFor } from './math/patch.js';
 import { FLAT_FLOOR, meshRange, patchStrain, robustRange, robustStrain, spread } from './math/stats.js';
 import { DEFAULTS } from './state/defaults.js';
 import { useHashState } from './state/useHashState.js';
@@ -152,18 +146,7 @@ export default function App() {
   const patch = useMemo(() => {
     if (!onGlobe || settings.globeLayer !== 'patch') return null;
     const site = siteFor(settings.patchSite);
-    const mesh = patchMesh(site.at, site.span, patchColumns(settings.patchFolds));
-    const wavelength = patchWavelength(site.span, settings.patchFolds);
-
-    const sheets = [pair.rawA, pair.rawB].map((raw) => {
-      const sheet = sheetField(mesh, raw, pair.maxLat);
-      const radii = sheetWrinkle(mesh, sheet, wavelength);
-      if (site.exaggerate) {
-        for (let n = 0; n < mesh.count; n++) radii[n] = 1 + (radii[n] - 1) * site.exaggerate;
-      }
-      return { sheet, radii };
-    });
-
+    const { mesh, sheets } = buildPatch(site, [pair.rawA, pair.rawB], settings.patchFolds, pair.maxLat);
     return { site, mesh, outline: patchOutline(mesh), sheets };
   }, [onGlobe, settings.globeLayer, settings.patchSite, settings.patchFolds, pair.rawA, pair.rawB, pair.maxLat]);
 

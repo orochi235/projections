@@ -9,6 +9,7 @@
  */
 
 import { camera } from './globe.js';
+import { sheetField, sheetWrinkle } from './relief.js';
 
 const RADIANS = Math.PI / 180;
 
@@ -72,12 +73,12 @@ export function siteFor(id) {
 }
 
 /** How fine a mesh a given number of folds across the patch needs. */
-export function patchColumns(folds) {
+function patchColumns(folds) {
   return Math.round(folds * CELLS_PER_FOLD);
 }
 
 /** Fold wavelength in radians, from the number wanted across the patch. */
-export function patchWavelength(span, folds) {
+function patchWavelength(span, folds) {
   return (span * RADIANS) / folds;
 }
 
@@ -88,7 +89,7 @@ export function patchWavelength(span, folds) {
  * 1/cos runs away near the pole where a square patch wraps most of the way
  * around the world and stops being a patch.
  */
-export function patchMesh([centreLon, centreLat], span, columns) {
+function patchMesh([centreLon, centreLat], span, columns) {
   const rows = columns;
   const halfLat = span / 2;
   const halfLon = Math.min(40, halfLat / Math.cos(centreLat * RADIANS));
@@ -120,6 +121,28 @@ export function patchMesh([centreLon, centreLat], span, columns) {
     }
   }
   return { columns, rows, count, lon, lat, ux, uy, uz };
+}
+
+/**
+ * The window at `site` meshed once, with the sheet of each projection in `raws`
+ * measured over it and ruffled `folds` times across.
+ */
+export function buildPatch({ at, span, exaggerate = 1 }, raws, folds, maxLat) {
+  const mesh = patchMesh(at, span, patchColumns(folds));
+  // Fold count is global, a whole number around the world, so asking for a
+  // given number of folds across the patch is what sets the wavelength.
+  const wavelength = patchWavelength(span, folds);
+  const sheets = raws.map((raw) => {
+    const sheet = sheetField(mesh, raw, maxLat);
+    const radii = sheetWrinkle(mesh, sheet, wavelength);
+    // Near an isocol the excess is genuinely tiny, and a patch drawn to the
+    // law's own scale is a flat sheet with a hint of shading on it.
+    if (exaggerate !== 1) {
+      for (let n = 0; n < mesh.count; n++) radii[n] = 1 + (radii[n] - 1) * exaggerate;
+    }
+    return { sheet, radii };
+  });
+  return { mesh, sheets };
 }
 
 /** The patch's edge as a closed [lon, lat] ring, for drawing it on a globe. */

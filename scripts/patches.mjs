@@ -22,14 +22,11 @@ import { distortion } from '../src/math/distortion.js';
 import { buildFrame } from '../src/math/globe.js';
 import { intensityStep, PALETTE, shadeStep } from '../src/render/palette.js';
 import {
+  buildPatch,
   PATCH_SITES,
   patchCamera,
-  patchColumns,
   patchLocator,
-  patchMesh,
-  patchWavelength,
 } from '../src/math/patch.js';
-import { sheetField, sheetWrinkle } from '../src/math/relief.js';
 import { patchStrain } from '../src/math/stats.js';
 
 const RADIANS = Math.PI / 180;
@@ -123,17 +120,9 @@ PATCH_SITES.forEach((patch, index) => {
   const plates = [];
   const readings = [];
   for (const lon of lons) {
-    const mesh = patchMesh([lon, patch.at[1]], span, patchColumns(options.folds));
-    const sheet = sheetField(mesh, pair.rawA, pair.maxLat);
-
-    // Fold count is global — a whole number around the world — so asking for a
-    // given number of folds across the patch is what sets the wavelength.
-    const radii = sheetWrinkle(mesh, sheet, patchWavelength(span, options.folds));
-    // Near an isocol the excess is genuinely tiny, and a patch drawn to the
-    // law's own scale is a flat sheet with a hint of shading on it.
-    if (patch.exaggerate) {
-      for (let n = 0; n < mesh.count; n++) radii[n] = 1 + (radii[n] - 1) * patch.exaggerate;
-    }
+    const site = { ...patch, at: [lon, patch.at[1]] };
+    const { mesh, sheets } = buildPatch(site, [pair.rawA], options.folds, pair.maxLat);
+    const [{ sheet, radii }] = sheets;
 
     const local = distortion(pair.rawA, lon * RADIANS, patch.at[1] * RADIANS);
     readings.push(
