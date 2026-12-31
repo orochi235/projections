@@ -84,6 +84,17 @@ map drapes is not its area error or its angle error but how uniform its scale is
 Every projection in the catalogue except the conformal ones and Van der Grinten
 needs at least a 5.5-to-1 stretch somewhere before it will lie flat.
 
+## How the globe is drawn
+
+On the same 2D canvas as the flat modes: the quads that face the camera are
+sorted far to near and filled in that order, with no WebGL. Nearly all the cost
+is in filling them, so **Sampling**, which sets how many there are, is also what
+decides how smoothly the globe turns.
+
+Beyond the latitudes being compared there is nothing to measure. Each end of the
+globe is closed at the mean height of the last measured parallel, so the surface
+meets itself at the pole instead of tearing.
+
 ## How the numbers are worked out
 
 `src/math/distortion.js` is the whole of the mathematics and is independent of
