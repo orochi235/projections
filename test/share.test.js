@@ -3,35 +3,8 @@ import assert from 'node:assert/strict';
 
 import { CATALOG } from '../src/math/catalog.js';
 import { PATCH_SITES } from '../src/math/patch.js';
+import { DEFAULTS } from '../src/state/defaults.js';
 import { decodeState, encodeState, readLink } from '../src/state/share.js';
-
-const DEFAULTS = {
-  idA: 'mercator',
-  idB: 'equalEarth',
-  mode: 'globe',
-  rotate: 0,
-  columns: 72,
-  morphT: 0.5,
-  globeLayer: 'relief',
-  reliefSource: 'area',
-  contrast: 1,
-  shadeStrain: true,
-  tilt: 0.32,
-  globeColumns: 180,
-  exaggeration: 0.22,
-  wavelength: 0.22,
-  morphBare: true,
-  morphDots: true,
-  morphCells: false,
-  morphTiles: false,
-  morphAnchor: true,
-  morphTissot: false,
-  morphPlay: false,
-  morphShore: true,
-  studCount: 1400,
-  patchSite: 'isocol',
-  patchFolds: 4.5,
-};
 
 test('the defaults need no hash at all', () => {
   assert.equal(encodeState(DEFAULTS, DEFAULTS), '');
