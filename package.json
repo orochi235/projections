@@ -15,8 +15,6 @@
     "d3-geo-projection": "^4.0.0",
     "d3-geo-voronoi": "^2.1.0",
     "d3-interpolate": "^3.0.1",
-    "d3-scale": "^4.0.2",
-    "d3-scale-chromatic": "^3.1.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "topojson-client": "^3.1.0",
