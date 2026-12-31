@@ -150,7 +150,7 @@ src/state/share.js        the view as a link
 src/state/defaults.js     the opening view, which a link is a difference from
 src/components/           controls, canvas, legend
 scripts/report.mjs        the same comparison, headless
-test/                     closed-form checks on the math
+test/                     closed-form checks on the math, the link codes, and that every mode draws
 ```
 
 ## Licence
