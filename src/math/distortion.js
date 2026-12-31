@@ -10,7 +10,7 @@ const DEGREES = 180 / Math.PI;
  * projection, where a single point on the globe becomes the whole rim of the
  * disc: d3 returns a finite coordinate there, but no derivative exists.
  */
-function axisDerivative(centre, before, after, step) {
+export function axisDerivative(centre, before, after, step) {
   const back = [(centre[0] - before[0]) / step, (centre[1] - before[1]) / step];
   const forward = [(after[0] - centre[0]) / step, (after[1] - centre[1]) / step];
   const magnitude = Math.max(Math.hypot(back[0], back[1]), Math.hypot(forward[0], forward[1]));

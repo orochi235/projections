@@ -1,3 +1,4 @@
+import { axisDerivative } from '../math/distortion.js';
 import { percentile } from '../math/stats.js';
 import { PALETTE } from './palette.js';
 import { studLattice } from './studs.js';
@@ -28,13 +29,13 @@ export function indicatrix(projection, lon, lat) {
   const centre = projection([lon, lat]);
   if (!east0 || !east1 || !north0 || !north1 || !centre) return null;
 
-  const perEast = 1 / (2 * DERIVATIVE_STEP * RADIANS * cosLat);
-  const perNorth = 1 / (2 * DERIVATIVE_STEP * RADIANS);
-  const a = (east1[0] - east0[0]) * perEast;
-  const c = (east1[1] - east0[1]) * perEast;
-  const b = (north1[0] - north0[0]) * perNorth;
-  const d = (north1[1] - north0[1]) * perNorth;
-  if (![a, b, c, d].every(Number.isFinite)) return null;
+  // Null where the map tears, as at the antipode of an azimuthal map: there is
+  // no ellipse there, and differencing across the tear draws an enormous one.
+  const east = axisDerivative(centre, east0, east1, DERIVATIVE_STEP * RADIANS * cosLat);
+  const north = axisDerivative(centre, north0, north1, DERIVATIVE_STEP * RADIANS);
+  if (!east || !north) return null;
+  const [a, c] = east;
+  const [b, d] = north;
 
   const e = (a + d) / 2;
   const f = (a - d) / 2;

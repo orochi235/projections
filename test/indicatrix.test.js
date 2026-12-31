@@ -47,3 +47,16 @@ test('an equal-area map pays for its area in shape, worst at the limb', () => {
     `limb ${(limb.major / limb.minor).toFixed(2)} vs centre ${(middle.major / middle.minor).toFixed(2)}`,
   );
 });
+
+test('no ellipse is drawn where the map is cut', () => {
+  // The seam: a step east lands on the other edge of the map, and an ellipse
+  // measured across that is as wide as the world.
+  const turned = buildPair({ idA: 'mercator', idB: 'equalEarth', width: 900, height: 500, rotate: 180 });
+  assert.equal(indicatrix(turned.projB, 0, 60), null);
+  assert.notEqual(indicatrix(turned.projB, 1, 60), null);
+
+  // The antipode of an azimuthal map: one point that becomes the whole rim.
+  const disc = buildPair({ idA: 'azimuthalEqualArea', idB: 'equalEarth', width: 900, height: 500 });
+  assert.equal(indicatrix(disc.projA, 180, 0), null);
+  assert.notEqual(indicatrix(disc.projA, 170, 0), null);
+});
