@@ -19,14 +19,9 @@ import { dirname, resolve } from 'node:path';
 import { lookup } from '../src/math/catalog.js';
 import { buildPair } from '../src/math/diff.js';
 import { distortion } from '../src/math/distortion.js';
-import { buildFrame } from '../src/math/globe.js';
+import { buildFrame, locator } from '../src/math/globe.js';
 import { intensityStep, PALETTE, shadeStep } from '../src/render/palette.js';
-import {
-  buildPatch,
-  PATCH_SITES,
-  patchCamera,
-  patchLocator,
-} from '../src/math/patch.js';
+import { buildPatch, PATCH_SITES, patchCamera } from '../src/math/patch.js';
 import { patchStrain } from '../src/math/stats.js';
 
 const RADIANS = Math.PI / 180;
@@ -91,7 +86,7 @@ function renderPatch(mesh, radii, sheet, colour, tile) {
     parts.push(`<polygon points="${points}" fill="${shadeStep(tint, shade[q])}"/>`);
   }
 
-  const locate = patchLocator(mesh, radii, cam);
+  const locate = locator(mesh, radii, cam);
   for (const run of graticule(mesh)) {
     const d = run
       .map(([lon, lat], index) => {

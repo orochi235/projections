@@ -1,6 +1,6 @@
 import { geoInterpolate } from 'd3-geo';
 import { buildFrame, camera, locator, unitRadii } from '../math/globe.js';
-import { patchCamera, patchLocator } from '../math/patch.js';
+import { patchCamera } from '../math/patch.js';
 import { GRATICULE } from './geometry.js';
 import { divergingStep, intensityStep, PALETTE, shadeStep } from './palette.js';
 
@@ -53,7 +53,7 @@ function strokeOnSphere(ctx, geometry, locate, { color, width, alpha }) {
 }
 
 /** One globe: painter's-algorithm quads, then coastline and graticule on top. */
-function drawGlobe(ctx, { mesh, radii, cam, land, quadColor, locate: given }) {
+function drawGlobe(ctx, { mesh, radii, cam, land, quadColor }) {
   const frame = buildFrame(mesh, radii, cam);
   const { sx, sy, order, shade: lambert, columns } = frame;
   const stride = columns + 1;
@@ -75,7 +75,7 @@ function drawGlobe(ctx, { mesh, radii, cam, land, quadColor, locate: given }) {
     ctx.fill();
   }
 
-  const locate = given ?? locator(mesh, radii, cam);
+  const locate = locator(mesh, radii, cam);
   strokeOnSphere(ctx, GRATICULE, locate, { color: PALETTE.ink, width: 0.4, alpha: 0.14 });
   if (land) strokeOnSphere(ctx, land, locate, { color: PALETTE.ink, width: 0.75, alpha: 0.5 });
   return locate;
@@ -210,7 +210,6 @@ export function renderGlobe(ctx, state) {
         radii,
         cam,
         land,
-        locate: patchLocator(mesh, radii, cam),
         quadColor: (q, p0) =>
           intensityStep(colour, (sheet.excess[p0] + sheet.excess[p0 + stride + 1]) / 2 / globe.strainScale),
       });

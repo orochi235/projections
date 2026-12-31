@@ -20,8 +20,11 @@ function normalize(v) {
   return [v[0] / length, v[1] / length, v[2] / length];
 }
 
-/** Lattice from the north pole down, matching sampleField's row order. */
-export function sphereMesh(columns, rows) {
+/**
+ * A lon/lat lattice over a window, from its north-west corner down, matching
+ * sampleField's row order. `width` and `height` are in degrees.
+ */
+export function latticeMesh({ west, north, width, height }, columns, rows) {
   const count = (columns + 1) * (rows + 1);
   const lon = new Float64Array(count);
   const lat = new Float64Array(count);
@@ -31,12 +34,12 @@ export function sphereMesh(columns, rows) {
 
   let n = 0;
   for (let j = 0; j <= rows; j++) {
-    const latitude = 90 - (180 * j) / rows;
+    const latitude = north - (height * j) / rows;
     const phi = latitude * RADIANS;
     const cosPhi = Math.cos(phi);
     const sinPhi = Math.sin(phi);
     for (let i = 0; i <= columns; i++) {
-      const longitude = -180 + (360 * i) / columns;
+      const longitude = west + (width * i) / columns;
       const lambda = longitude * RADIANS;
       lon[n] = longitude;
       lat[n] = latitude;
@@ -47,6 +50,11 @@ export function sphereMesh(columns, rows) {
     }
   }
   return { columns, rows, count, lon, lat, ux, uy, uz };
+}
+
+/** The whole world as one lattice. */
+export function sphereMesh(columns, rows) {
+  return latticeMesh({ west: -180, north: 90, width: 360, height: 180 }, columns, rows);
 }
 
 /** Every vertex on the undisplaced sphere. */
@@ -167,27 +175,36 @@ export function quadCorners(frame, q) {
 /**
  * Places arbitrary locations on the same surface as the mesh, reading the
  * radius off it by bilinear interpolation so coastlines follow the displaced
- * ground instead of floating over it. `z` is negative behind the horizon.
+ * ground instead of floating over it. `z` is negative behind the horizon, and
+ * for anything outside a mesh that covers only a window: read off the nearest
+ * edge, every coastline on Earth would land somewhere inside it.
  */
 export function locator(mesh, radii, cam) {
-  const { columns, rows } = mesh;
+  const { columns, rows, lon: lons, lat: lats } = mesh;
+  const stride = columns + 1;
+  const west = lons[0];
+  const east = lons[columns];
+  const north = lats[0];
+  const south = lats[mesh.count - 1];
+  const wholeWorld = east - west >= 360 && north - south >= 180;
   const point = [0, 0, 0];
 
-  const corner = (p0, fu, fv, axis) =>
-    axis[p0] * (1 - fu) * (1 - fv) +
-    axis[p0 + 1] * fu * (1 - fv) +
-    axis[p0 + columns + 1] * (1 - fu) * fv +
-    axis[p0 + columns + 2] * fu * fv;
-
   return (lon, lat) => {
-    const u = ((lon + 180) / 360) * columns;
-    const v = ((90 - lat) / 180) * rows;
+    if (!wholeWorld && (lon < west || lon > east || lat < south || lat > north)) {
+      return { x: 0, y: 0, z: -1 };
+    }
+    const u = ((lon - west) / (east - west)) * columns;
+    const v = ((north - lat) / (north - south)) * rows;
     const i = Math.min(columns - 1, Math.max(0, Math.floor(u)));
     const j = Math.min(rows - 1, Math.max(0, Math.floor(v)));
     const fu = u - i;
     const fv = v - j;
-    const p0 = j * (columns + 1) + i;
-    const r = corner(p0, fu, fv, radii);
+    const p0 = j * stride + i;
+    const r =
+      radii[p0] * (1 - fu) * (1 - fv) +
+      radii[p0 + 1] * fu * (1 - fv) +
+      radii[p0 + stride] * (1 - fu) * fv +
+      radii[p0 + stride + 1] * fu * fv;
 
     const phi = lat * RADIANS;
     const lambda = lon * RADIANS;
